@@ -5954,7 +5954,7 @@
       const nameCorrection = source.match(/(?:اسم|نام)(?:\s+درست(?:ش)?|\s+مشتری|\s*ش)?\s+(.{2,40}?)\s*(?:است|هست|ـه|ه|ست)[،,؛ ]+نه\s+(.{2,40})$/u);
       if (nameCorrection) {
         const correctName = nameCorrection[1].trim().replace(/[،,؛.!؟]+$/u, '');
-        const mistakenName = nameCorrection[2].trim().replace(/^(?:برای|واسه|واسه‌ی|به)\\s+/u, '').replace(/[،,؛.!؟]+$/u, '');
+        const mistakenName = nameCorrection[2].trim().replace(/^(?:برای|واسه|واسه‌ی|به)\s+/u, '').replace(/[،,؛.!؟]+$/u, '');
         if (correctName && mistakenName && correctName !== mistakenName && !blocked.test(correctName + mistakenName)) {
           add(m.corrections, { kind: 'customer-name', from: mistakenName, to: correctName }, 60);
           changed = true;
