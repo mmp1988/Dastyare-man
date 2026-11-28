@@ -3918,7 +3918,12 @@
       appData.appointments = appData.appointments.filter(a => !clientMatchesAppointment(key, a) && clientKeyFromFields(a.phone, a.clientName) !== key);
       saveData();
       renderClientsTab();
-      showToast('پرونده مشتری و ' + recordsCount + ' سابقه/نوبت مرتبط حذف شد.');
+      if(typeof renderCalendar==='function')renderCalendar();
+      if(typeof renderDaySchedule==='function')renderDaySchedule();
+      if(typeof renderClientBirthdays==='function')renderClientBirthdays();
+      if(typeof renderAppointmentsHub==='function')renderAppointmentsHub();
+      if(typeof updateDashboardStats==='function')updateDashboardStats();
+      showToast('پرونده مشتری و ' + recordsCount + ' سابقه/نوبت مرتبط حذف شد؛ تقویم به‌روزرسانی شد.');
     }
 
 
@@ -9153,8 +9158,15 @@
   }else{
    p.records=(p.records||[]).filter(r=>r.id!==id);
   }
-  saveData();renderClientHistory(key);renderClientsTab();renderAppointmentsHub();
-  if(typeof showToast==='function')showToast('سابقه انتخاب‌شده حذف شد.');
+  saveData();
+  renderClientHistory(key);renderClientScheduledAppointments(key);
+  if(typeof renderCalendar==='function')renderCalendar();
+  if(typeof renderDaySchedule==='function')renderDaySchedule();
+  if(typeof renderClientsTab==='function')renderClientsTab();
+  if(typeof renderClientBirthdays==='function')renderClientBirthdays();
+  if(typeof renderAppointmentsHub==='function')renderAppointmentsHub();
+  if(typeof updateDashboardStats==='function')updateDashboardStats();
+  if(typeof showToast==='function')showToast('سابقه انتخاب‌شده حذف شد و تقویم همگام شد.');
  };
  const originalSwitch=window.switchTab;
  if(typeof originalSwitch==='function'){
