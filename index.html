@@ -6368,8 +6368,8 @@
           const [gy, gm, gd] = jalaliToGregorian(wy, wm, wd);
           const currentWeekday = (new Date(gy, gm - 1, gd).getDay() + 1) % 7;
           let delta = (requestedWeekday.day - currentWeekday + 7) % 7;
-          const explicitNextWeek = /(?:هفته\\s*(?:بعد|آینده|دیگر)|هفته\\s+بعدی)/u.test(t);
-          const explicitPreviousWeek = /(?:هفته\\s*(?:قبل|گذشته))/u.test(t);
+          const explicitNextWeek = /(?:هفته\s*(?:بعد|آینده|دیگر)|هفته\s+بعدی)/u.test(t);
+          const explicitPreviousWeek = /(?:هفته\s*(?:قبل|گذشته))/u.test(t);
           if (pastCue || explicitPreviousWeek) {
             delta = delta === 0 ? -7 : delta - 7;
           } else if (explicitNextWeek && !relativeWeeks) {
