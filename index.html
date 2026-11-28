@@ -2369,9 +2369,61 @@
     // All business dates and clock expressions in Mina are fixed to Iran time (Asia/Tehran),
     // regardless of the phone's current timezone. The shifted Date exposes Tehran wall-clock
     // components through local getters while retaining normal calendar arithmetic.
+    // Server-calibrated clock shared by calendar, booking, reminders and date parsing.
+    const MINA_CLOCK_ENDPOINT = 'https://mina-smart-brain.mehrdadmohammadi1988.workers.dev/?clock=1';
+    const MINA_CLOCK_STORAGE_KEY = 'mina_iran_clock_calibration_v1';
+    let minaIranClockOffsetMs = 0;
+    let minaIranClockSyncedAt = 0;
+    try {
+      const savedClock = JSON.parse(localStorage.getItem(MINA_CLOCK_STORAGE_KEY) || 'null');
+      if (savedClock && Number.isFinite(Number(savedClock.offsetMs)) &&
+          Number.isFinite(Number(savedClock.syncedAt)) &&
+          Date.now() - Number(savedClock.syncedAt) < 30 * 86400000) {
+        minaIranClockOffsetMs = Number(savedClock.offsetMs);
+        minaIranClockSyncedAt = Number(savedClock.syncedAt);
+      }
+    } catch (e) {}
     function getIranNow() {
       const localOffset = new Date().getTimezoneOffset();
-      return new Date(Date.now() + (localOffset + 210) * 60000);
+      return new Date(Date.now() + minaIranClockOffsetMs + (localOffset + 210) * 60000);
+    }
+    async function syncIranClock() {
+      const requestStartedAt = Date.now();
+      try {
+        const response = await fetch(MINA_CLOCK_ENDPOINT + '&_=' + requestStartedAt, {
+          method: 'GET', cache: 'no-store', credentials: 'omit'
+        });
+        if (!response.ok) throw new Error('Iran clock server unavailable');
+        const payload = await response.json();
+        const requestFinishedAt = Date.now();
+        const serverEpoch = Number(payload && payload.epochMs);
+        if (payload?.success !== true || !Number.isFinite(serverEpoch) || payload.timezone !== 'Asia/Tehran') {
+          throw new Error('Invalid Iran clock response');
+        }
+        const midpoint = requestStartedAt + (requestFinishedAt - requestStartedAt) / 2;
+        minaIranClockOffsetMs = serverEpoch - midpoint;
+        minaIranClockSyncedAt = requestFinishedAt;
+        try {
+          localStorage.setItem(MINA_CLOCK_STORAGE_KEY, JSON.stringify({
+            offsetMs: minaIranClockOffsetMs, syncedAt: minaIranClockSyncedAt,
+            serverEpochMs: serverEpoch, timezone: 'Asia/Tehran'
+          }));
+        } catch (e) {}
+        updateClockAndDate();
+        const today = getTodayKey();
+        if (selectedDateKey === window.__minaLastTodayKey || !window.__minaLastTodayKey) {
+          selectedDateKey = today;
+          const now = getIranNow();
+          const j = gregorianToJalali(now.getFullYear(), now.getMonth() + 1, now.getDate());
+          viewYear = j[0]; viewMonth = j[1];
+          renderCalendar(); renderDaySchedule(); updateDashboardStats();
+        }
+        window.__minaLastTodayKey = today;
+        return true;
+      } catch (error) {
+        // Offline mode remains fully usable with the last saved calibration and device clock.
+        return false;
+      }
     }
     function iranDateTimeToEpoch(gregorianDate, clock) {
       const dateParts = String(gregorianDate || '').split('-').map(Number);
@@ -8854,6 +8906,11 @@
     checkPinLockOnStartup();
     applySettingsUI();
     updateClockAndDate();
+    window.__minaLastTodayKey = getTodayKey();
+    syncIranClock();
+    window.addEventListener('online', () => syncIranClock());
+    // Periodic correction keeps long-running sessions aligned with official Iran time.
+    setInterval(() => { if (navigator.onLine) syncIranClock(); }, 6 * 60 * 60 * 1000);
     renderCalendar();
     renderDaySchedule();
     renderTodos();
