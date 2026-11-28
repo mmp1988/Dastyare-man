@@ -837,7 +837,11 @@ console.log('Android alarm integration contract: PASS');
 
       appData.appointments = [];
       minaPendingBooking = null;
-      const past365Reply = minaBuildReply('برای مینا ۳۶۵ روز پیش ساعت ۱۰ نوبت کاشت مژه ثبت کن');
+      const debug365Raw = 'برای مینا ۳۶۵ روز پیش ساعت ۱۰ نوبت کاشت مژه ثبت کن';
+      const debug365Normalized = minaNormalizePersianTypos(minaStripPrefix(minaNormalizeDigits(debug365Raw)));
+      const debug365Text = minaCleanText(debug365Normalized).toLowerCase();
+      const debug365DateGuard = /(?:امروز|فردا|پس\\s*فردا|در تاریخ|تاریخ|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه|دیروز|پریروز|پارسال|سال\\s*(?:قبل|گذشته)|(?:\\d+|یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سی)\\s*(?:روز|هفته|ماه|ساعت|دقیقه)\\s*(?:پیش|قبل|گذشته|بعد|دیگه|دیگر)|ماه\\s*(?:پیش|قبل|گذشته|بعد|دیگه|دیگر))/u.test(debug365Text);
+      const past365Reply = minaBuildReply(debug365Raw);
       const past365 = appData.appointments[0];
       const past365Ok = !!past365 && past365.dateKey === addDaysToJalaliKey(getTodayKey(), -365) &&
         past365.clientName === 'مینا' && past365.status === 'done' && /مینا/.test(past365Reply);
@@ -960,7 +964,7 @@ console.log('Android alarm integration contract: PASS');
       const missingTimeReply = minaBuildReply('برای پس فردا نوبت کاشت مژه ثبت کن');
       const missingTimeOk = appData.appointments.length === 0 &&
         /ساعت/.test(missingTimeReply) && !!minaConversationBooking;
-      return { prepositionNameOk, past365Ok, future365Ok, outside365Ok, past365Reply, past365, future365Reply, future365, outside365Reply, repeatedFullNameBlocked, fullNameBookingOk, fullNameBookingReply, fullNameBooking, contextualEditOk, contextBookingReply, contextFollowupReply, noNameOk, namedOk, alefNameOk, explicitAlefNameOk, weekMoveOk, cancelFollowupOk, deleteFollowupOk, naturalTomorrowOk, spokenTimeOk, exactUserCommandOk, broadBeautyServiceOk, broadBeautyReply, broadBeautyAppt, exactUserCommandReply, exactUserCommandAppt, spokenTimeReply, conversationalFollowupOk, firstTurnReply, followupReply, calendarSourceLabelOk, missingTimeOk, noNameReply, namedReply, missingTimeReply };
+      return { debug365Normalized, debug365Text, debug365DateGuard, prepositionNameOk, past365Ok, future365Ok, outside365Ok, past365Reply, past365, future365Reply, future365, outside365Reply, repeatedFullNameBlocked, fullNameBookingOk, fullNameBookingReply, fullNameBooking, contextualEditOk, contextBookingReply, contextFollowupReply, noNameOk, namedOk, alefNameOk, explicitAlefNameOk, weekMoveOk, cancelFollowupOk, deleteFollowupOk, naturalTomorrowOk, spokenTimeOk, exactUserCommandOk, broadBeautyServiceOk, broadBeautyReply, broadBeautyAppt, exactUserCommandReply, exactUserCommandAppt, spokenTimeReply, conversationalFollowupOk, firstTurnReply, followupReply, calendarSourceLabelOk, missingTimeOk, noNameReply, namedReply, missingTimeReply };
     });
     console.log('Mina regression details:', JSON.stringify(minaBookingResult));
     assert(minaBookingResult.noNameOk, 'Mina must save a no-name booking immediately and parse date/time/service');
