@@ -7568,7 +7568,7 @@
         minaConversationBooking = { original: expandedRaw };
         return 'حتماً عزیزم 💗 فقط تاریخ نوبت رو هم بگو؛ مثلاً «فردا» یا «پنجشنبه».';
       }
-      const hasExplicitCalendarDate = /(?:\d{1,2}\s*(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)|\d{4}\s*[-/٫.]\s*\d{1,2}\s*[-/٫.]\s*\d{1,2}|\d{1,2}\s*[-/٫.]\s*\d{1,2}\s*[-/٫.]\s*\d{4})/u.test(normalized);
+      const hasExplicitCalendarDate = /(?:\d{1,3}|یک|یه|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سی|سیصد|چهارصد|پانصد|ششصد|هفتصد|هشتصد|نهصد)\s*(?:روز|هفته)\s*(?:پیش|قبل|گذشته|بعد|دیگه|دیگر)|(?:\d{1,2}\s*(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)|\d{4}\s*[-/٫.]\s*\d{1,2}\s*[-/٫.]\s*\d{1,2}|\d{1,2}\s*[-/٫.]\s*\d{1,2}\s*[-/٫.]\s*\d{4})/u.test(normalized);
       if (isBookingIntent && hasDateAndService && !hasClock && !hasExplicitCalendarDate && !isCustomerOnlyBooking) {
         minaConversationBooking = { original: expandedRaw };
         return 'حتماً عزیزم 💗 فقط ساعت نوبت رو هم بگو؛ مثلاً «۵ و نیم بعدازظهر» یا «۴ عصر».';
