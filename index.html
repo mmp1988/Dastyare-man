@@ -5950,9 +5950,11 @@
       if (p && !blocked.test(p[1])) { add(m.preferences,{text:p[1].trim()},30); changed=true; }
       const rule = source.match(/(?:وقتی\s+(?:میگم|می\s*گم|می\s*گویم)|هر\s*وقت\s+(?:گفتم|میگم))\s+(.{2,100}?)\s+(?:منظورم|یعنی)\s+(.{2,100}?)(?:\s*(?:است|هست|بود))?[.!؟]*$/u);
       if (rule && rule[1].trim() !== rule[2].trim() && !blocked.test(rule[1]+rule[2])) { add(m.corrections,{from:rule[1].trim(),to:rule[2].trim()},60); changed=true; }
-      const nameCorrection = source.match(/(?:اسم|نام)(?:\s+درست(?:ش)?|\s+مشتری|\s*ش)?\s+(.{2,40}?)\s+(?:است|هست)[،, ]+نه\s+(.{2,40})$/u);
+      // Accept both formal and everyday Persian corrections, e.g. «اسمش آسیه‌ست، نه اسیه».
+      const nameCorrection = source.match(/(?:اسم|نام)(?:\\s+درست(?:ش)?|\\s+مشتری|\\s*ش)?\\s+(.{2,40}?)\\s*(?:است|هست|ـه|ه|ست)[،,؛ ]+نه\\s+(.{2,40})$/u);
       if (nameCorrection) {
-        const correctName = nameCorrection[1].trim(), mistakenName = nameCorrection[2].trim();
+        const correctName = nameCorrection[1].trim().replace(/[،,؛.!؟]+$/u, '');
+        const mistakenName = nameCorrection[2].trim().replace(/^(?:برای|واسه|واسه‌ی|به)\\s+/u, '').replace(/[،,؛.!؟]+$/u, '');
         if (correctName && mistakenName && correctName !== mistakenName && !blocked.test(correctName + mistakenName)) {
           add(m.corrections, { kind: 'customer-name', from: mistakenName, to: correctName }, 60);
           changed = true;
