@@ -96,6 +96,29 @@ console.log('Android alarm integration contract: PASS');
     assert(Object.values(minaMemoryPrivacyQA).every(Boolean),
       'Persistent conversation context must preserve intent while masking customer names and phone numbers before cloud transmission: ' + JSON.stringify(minaMemoryPrivacyQA));
     console.log('Mina memory privacy:', JSON.stringify(minaMemoryPrivacyQA));
+    
+    // Everyday Persian name corrections must become durable, per-installation learning.
+    const minaLearningCorrectionQA = await page.evaluate(() => {
+      const previous = appData.minaLearningMemory ? JSON.stringify(appData.minaLearningMemory) : null;
+      try {
+        appData.minaLearningMemory = { version:1, corrections:[], preferences:[], updatedAt:0 };
+        const learned = minaLearnFromUserMessage('اسمش آسیه‌ست، نه اسیه');
+        const resolved = minaResolveLearnedClientName('اسیه');
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}').minaLearningMemory;
+        const persisted = !!stored?.corrections?.some(item => item.kind === 'customer-name' && item.from === 'اسیه' && item.to === 'آسیه');
+        appData.minaLearningMemory = null;
+        loadData();
+        const restored = minaResolveLearnedClientName('اسیه');
+        return { learned, resolvedCorrectly:resolved === 'آسیه', persisted, restoredAfterReload:restored === 'آسیه' };
+      } finally {
+        if (previous) appData.minaLearningMemory = JSON.parse(previous);
+        else appData.minaLearningMemory = { version:1, corrections:[], preferences:[], updatedAt:0 };
+        saveData();
+      }
+    });
+    assert(Object.values(minaLearningCorrectionQA).every(Boolean),
+      'Mina must learn colloquial Persian customer-name corrections and retain them in verified local storage: ' + JSON.stringify(minaLearningCorrectionQA));
+    console.log('Mina colloquial correction learning:', JSON.stringify(minaLearningCorrectionQA));
 
     const minaWorkspaceCapabilityQA = await page.evaluate(() => {
       const context = minaBuildWorkspaceCapabilityContext();
