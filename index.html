@@ -6060,13 +6060,13 @@
       });
       const profiles = appData.clientProfiles && typeof appData.clientProfiles === 'object' ? appData.clientProfiles : {};
       return {
-        appointments: JSON.stringify(pick(appData.appointments, ['id','dateKey','time','clientName','service','status','customerOnly'])),
-        customers: JSON.stringify(Object.entries(profiles).map(([key,p]) => ({
-          key, clientId:p && p.clientId || '', name:p && p.name || '',
-          phone:p && p.phone || '', records:Array.isArray(p && p.records) ? p.records.length : 0
-        }))),
-        reminders: JSON.stringify(pick(appData.reminders, ['id','title','text','dateKey','time','done','status'])),
-        notes: JSON.stringify(pick(appData.notes, ['id','title','text','category','dateKey','updatedAt']))
+        appointments: JSON.stringify(pick(appData.appointments, ['id','dateKey','time','service','status','customerOnly'])),
+        customers: JSON.stringify(Object.values(profiles).map(p => ({
+          clientId:p && p.clientId || '', records:Array.isArray(p && p.records) ? p.records.length : 0,
+          updatedAt:p && p.updatedAt || 0
+        })).sort((a,b)=>String(a.clientId).localeCompare(String(b.clientId)))),
+        reminders: JSON.stringify(pick(appData.reminders, ['id','dateKey','time','done','status'])),
+        notes: JSON.stringify(pick(appData.notes, ['id','category','dateKey','updatedAt']))
       };
     }
     function minaRecordVerifiedExperience(userMessage, beforeSnapshot) {
