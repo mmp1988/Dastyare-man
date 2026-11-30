@@ -6071,13 +6071,13 @@
     }
     function minaRecordVerifiedExperience(userMessage, beforeSnapshot) {
       const normalized = minaNormalizePersianTypos(minaNormalizeDigits(String(userMessage || '')));
-      const mutationVerb = /(?:ثبت|ذخیره|اضافه|ایجاد|بساز|بذار|بزار|تغییر|ویرایش|اصلاح|حذف|پاک|لغو|کنسل|جابجا|جابه.?جا|یادآوری\\s+کن|یادآور\\s+بساز)/u.test(normalized);
+      const mutationVerb = /(?:ثبت|ذخیره|اضافه|ایجاد|بساز|بذار|بزار|تغییر|ویرایش|اصلاح|حذف|پاک|لغو|کنسل|جابجا|جابه.?جا|یادآوری\s+کن|یادآور\s+بساز)/u.test(normalized);
       if (!mutationVerb || !minaIsClearlyLocalAction(userMessage)) return false;
       const after = minaCaptureExperienceSnapshot();
       const domains = Object.keys(after).filter(key => beforeSnapshot && beforeSnapshot[key] !== after[key]);
       let kind = 'other';
       if (/(?:نوبت|رزرو|وقت|تقویم)/u.test(normalized)) kind = 'appointment';
-      else if (/(?:مشتری|پرونده|شماره\\s*تماس|شماره\\s*تلفن)/u.test(normalized)) kind = 'customer';
+      else if (/(?:مشتری|پرونده|شماره\s*تماس|شماره\s*تلفن)/u.test(normalized)) kind = 'customer';
       else if (/(?:یادآوری|آلارم|هشدار)/u.test(normalized)) kind = 'reminder';
       else if (/(?:یادداشت|نوشته)/u.test(normalized)) kind = 'note';
       const memory = minaLearningStore();
