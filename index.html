@@ -2583,7 +2583,7 @@
           clientProfiles: parsed.clientProfiles && typeof parsed.clientProfiles === 'object' ? parsed.clientProfiles : {},
           customerHistory: Array.isArray(parsed.customerHistory) ? parsed.customerHistory : [],
           customerHistoryDeletedIds: Array.isArray(parsed.customerHistoryDeletedIds) ? parsed.customerHistoryDeletedIds : [],
-          minaLearningMemory: parsed.minaLearningMemory && typeof parsed.minaLearningMemory === 'object' ? { version: 1, corrections: Array.isArray(parsed.minaLearningMemory.corrections) ? parsed.minaLearningMemory.corrections.slice(-60) : [], preferences: Array.isArray(parsed.minaLearningMemory.preferences) ? parsed.minaLearningMemory.preferences.slice(-30) : [], updatedAt: Number(parsed.minaLearningMemory.updatedAt) || 0 } : { version: 1, corrections: [], preferences: [], updatedAt: 0 },
+          minaLearningMemory: parsed.minaLearningMemory && typeof parsed.minaLearningMemory === 'object' ? { version: 1, corrections: Array.isArray(parsed.minaLearningMemory.corrections) ? parsed.minaLearningMemory.corrections.slice(-60) : [], preferences: Array.isArray(parsed.minaLearningMemory.preferences) ? parsed.minaLearningMemory.preferences.slice(-30) : [], experiences: Array.isArray(parsed.minaLearningMemory.experiences) ? parsed.minaLearningMemory.experiences.slice(-40) : [], updatedAt: Number(parsed.minaLearningMemory.updatedAt) || 0 } : { version: 1, corrections: [], preferences: [], experiences: [], updatedAt: 0 },
           settings: { ...appData.settings, ...(parsed.settings || {}) }
         };
         if (!Array.isArray(parsed.customerHistory)) { try { const historyRaw=localStorage.getItem('dastyare_man_customer_history_v1'); const historyParsed=historyRaw?JSON.parse(historyRaw):[]; appData.customerHistory=Array.isArray(historyParsed)?historyParsed:[]; } catch(e) { appData.customerHistory=[]; } }
@@ -5989,6 +5989,7 @@
       const m = appData.minaLearningMemory;
       if (!Array.isArray(m.corrections)) m.corrections = [];
       if (!Array.isArray(m.preferences)) m.preferences = [];
+      if (!Array.isArray(m.experiences)) m.experiences = [];
       return m;
     }
     function minaLearnFromUserMessage(raw) {
@@ -6044,7 +6045,47 @@
       const m=minaLearningStore(), lines=[];
       m.preferences.slice(-12).forEach(x=>{if(x?.text)lines.push('ترجیح ثابت و صریح کاربر: '+String(x.text).slice(0,180));});
       m.corrections.slice(-20).forEach(x=>{if(x&&(x.from||x.to))lines.push('درس حاصل از اصلاح کاربر: «'+String(x.from||'').slice(0,100)+'» یعنی «'+String(x.to||'').slice(0,140)+'»');});
+      const recentExperiences = m.experiences.slice(-12);
+      const totals = recentExperiences.reduce((acc,x)=>{const key=String(x.kind||'other')+':'+String(x.result||'unknown');acc[key]=(acc[key]||0)+1;return acc;},{});
+      Object.entries(totals).forEach(([key,count])=>lines.push('گزارش تجربه اجرای محلی '+key+'؛ تعداد '+count+' بار'));
       return lines.length?'حافظه تجربی تأییدشده همین کاربر (فقط ترجیح و اصلاح را اعمال کن؛ داده یا عملیات را حدس نزن):\n'+lines.join('\n'):'';
+    }
+
+    // Compact local-only experience memory: no customer names, phone numbers, or photos are stored.
+    function minaCaptureExperienceSnapshot() {
+      const pick = (items, fields) => (Array.isArray(items) ? items : []).map(item => {
+        const out = {};
+        fields.forEach(key => { if (item && item[key] !== undefined) out[key] = item[key]; });
+        return out;
+      });
+      const profiles = appData.clientProfiles && typeof appData.clientProfiles === 'object' ? appData.clientProfiles : {};
+      return {
+        appointments: JSON.stringify(pick(appData.appointments, ['id','dateKey','time','clientName','service','status','customerOnly'])),
+        customers: JSON.stringify(Object.entries(profiles).map(([key,p]) => ({
+          key, clientId:p && p.clientId || '', name:p && p.name || '',
+          phone:p && p.phone || '', records:Array.isArray(p && p.records) ? p.records.length : 0
+        }))),
+        reminders: JSON.stringify(pick(appData.reminders, ['id','title','text','dateKey','time','done','status'])),
+        notes: JSON.stringify(pick(appData.notes, ['id','title','text','category','dateKey','updatedAt']))
+      };
+    }
+    function minaRecordVerifiedExperience(userMessage, beforeSnapshot) {
+      const normalized = minaNormalizePersianTypos(minaNormalizeDigits(String(userMessage || '')));
+      const mutationVerb = /(?:ثبت|ذخیره|اضافه|ایجاد|بساز|بذار|بزار|تغییر|ویرایش|اصلاح|حذف|پاک|لغو|کنسل|جابجا|جابه.?جا|یادآوری\\s+کن|یادآور\\s+بساز)/u.test(normalized);
+      if (!mutationVerb || !minaIsClearlyLocalAction(userMessage)) return false;
+      const after = minaCaptureExperienceSnapshot();
+      const domains = Object.keys(after).filter(key => beforeSnapshot && beforeSnapshot[key] !== after[key]);
+      let kind = 'other';
+      if (/(?:نوبت|رزرو|وقت|تقویم)/u.test(normalized)) kind = 'appointment';
+      else if (/(?:مشتری|پرونده|شماره\\s*تماس|شماره\\s*تلفن)/u.test(normalized)) kind = 'customer';
+      else if (/(?:یادآوری|آلارم|هشدار)/u.test(normalized)) kind = 'reminder';
+      else if (/(?:یادداشت|نوشته)/u.test(normalized)) kind = 'note';
+      const memory = minaLearningStore();
+      memory.experiences.push({ kind, result: domains.length ? 'verified_change' : 'no_verified_change', domains, learnedAt: Date.now() });
+      if (memory.experiences.length > 40) memory.experiences.splice(0, memory.experiences.length - 40);
+      memory.updatedAt = Date.now();
+      saveData();
+      return domains.length > 0;
     }
 
     function minaBuildRecentConversationContext(maxChars = 5200) {
@@ -7121,6 +7162,7 @@
       if (!message) return;
       addMinaMessage(message, 'user');
       minaLearnFromUserMessage(message);
+      const minaExperienceBefore = minaCaptureExperienceSnapshot();
       input.value = '';
 
       // User frustration or criticism directed at Mina is acknowledged first, without Instagram or cloud quota.
@@ -7319,6 +7361,9 @@
 
       reply = minaFormatReplyForMode(reply);
       if (getMinaMode()==='friendly' && !/[💗💕💖💞🌸🌷🎀✨🥰😊😉😄]/u.test(reply)) reply += ' 💗🌸✨';
+      // Record verified state changes, never infer success from Mina's reply text.
+      try { minaRecordVerifiedExperience(message, minaExperienceBefore); }
+      catch (experienceError) { console.warn('Mina experience log skipped:', experienceError); }
       addMinaMessage(reply, 'assistant');
     }
 
