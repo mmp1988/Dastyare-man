@@ -6007,15 +6007,25 @@
       if (p && !blocked.test(p[1])) { add(m.preferences,{text:p[1].trim()},30); changed=true; }
       const rule = source.match(/(?:وقتی\s+(?:میگم|می\s*گم|می\s*گویم)|هر\s*وقت\s+(?:گفتم|میگم))\s+(.{2,100}?)\s+(?:منظورم|یعنی)\s+(.{2,100}?)(?:\s*(?:است|هست|بود))?[.!؟]*$/u);
       if (rule && rule[1].trim() !== rule[2].trim() && !blocked.test(rule[1]+rule[2])) { add(m.corrections,{from:rule[1].trim(),to:rule[2].trim()},60); changed=true; }
-      // Accept both formal and everyday Persian corrections, e.g. «اسمش آسیه‌ست، نه اسیه».
-      const nameCorrection = source.match(/(?:اسم|نام)(?:\s+درست(?:ش)?|\s+مشتری|\s*ش)?\s+(.{2,40}?)\s*(?:است|هست|ـه|ه|ست)[،,؛ ]+نه\s+(.{2,40})$/u);
+      // Learn explicit customer-name corrections in everyday Persian, including
+      // corrections that begin with «نه» and quoted/multi-part names.
+      const cleanLearnedName = value => String(value || '')
+        .replace(/^[\s«»"'“”]+|[\s«»"'“”]+$/gu, '')
+        .replace(/[،,؛.!؟]+$/u, '').trim()
+        .replace(/^(?:برای|واسه|واسه‌ی|به)\s+/u, '');
+      const nameCorrection = source.match(/^(?:نه[،,؛ ]*)?(?:اسم|نام)(?:\s+درست(?:ش)?|\s+مشتری|\s*ش)?\s+([آ-یءئؤإأ‌\- ]{2,40}?)\s*(?:است|هست|ـه|ه|ست)[،,؛ ]+نه\s+([آ-یءئؤإأ‌\- ]{2,40})$/u);
+      const reversedNameCorrection = source.match(/^(?:نه[،,؛ ]*)?(?:اسم|نام)\s+(.{2,40}?)\s+(?:رو|را)\s+(?:اشتباه|غلط)\s+(?:نوشتی|گفتی|گرفتی)[،,؛ ]+(?:درستش|اسم درستش)\s+(.{2,40}?)(?:\s+(?:است|هست|ـه))?$/u);
+      let correctName = '', mistakenName = '';
       if (nameCorrection) {
-        const correctName = nameCorrection[1].trim().replace(/[،,؛.!؟]+$/u, '');
-        const mistakenName = nameCorrection[2].trim().replace(/^(?:برای|واسه|واسه‌ی|به)\s+/u, '').replace(/[،,؛.!؟]+$/u, '');
-        if (correctName && mistakenName && correctName !== mistakenName && !blocked.test(correctName + mistakenName)) {
-          add(m.corrections, { kind: 'customer-name', from: mistakenName, to: correctName }, 60);
-          changed = true;
-        }
+        correctName = cleanLearnedName(nameCorrection[1]);
+        mistakenName = cleanLearnedName(nameCorrection[2]);
+      } else if (reversedNameCorrection) {
+        mistakenName = cleanLearnedName(reversedNameCorrection[1]);
+        correctName = cleanLearnedName(reversedNameCorrection[2]);
+      }
+      if (correctName && mistakenName && correctName !== mistakenName && !blocked.test(correctName + mistakenName)) {
+        add(m.corrections, { kind: 'customer-name', from: mistakenName, to: correctName }, 60);
+        changed = true;
       }
       const correction = source.match(/^(?:نه[،, ]*)?(?:اشتباه\s*گرفتی|درستش\s+این(?:ه|هست|هستش)|اصلاح\s*کن|منظورم\s+این\s+بود)[:، ]*(.{3,180})$/u);
       if (correction && !blocked.test(correction[1])) { add(m.corrections,{from:'اصلاح صریح کاربر',to:correction[1].trim()},60); changed=true; }
