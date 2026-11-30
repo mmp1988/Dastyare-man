@@ -5,7 +5,7 @@ const FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const QWEN_FALLBACK_MODEL = "@cf/qwen/qwen3.8-27b";
 const REVIEW_MODEL = "@cf/openai/gpt-oss-20b";
 const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const WORKER_VERSION = "mina-ai-response-v28-gemini-primary";
+const WORKER_VERSION = "mina-ai-response-v29-iran-clock-cors";
 const requestWindows = new Map();
 // Per-isolate circuit breakers prevent repeated calls to a provider that is known to be failing.
 const providerCooldowns = new Map();
@@ -307,6 +307,19 @@ export default {
     const origin = request.headers.get("Origin") || "";
 
     if (request.method === "GET") {
+      const url = new URL(request.url);
+      // The app's Iran clock synchronizer requires an epoch timestamp and browser CORS.
+      // Keep this read-only endpoint separate from the general Worker health response.
+      if (url.searchParams.get("clock") === "1") {
+        if (!ALLOWED_ORIGINS.has(origin)) {
+          return json({ success: false, error: "Origin not allowed" }, 403);
+        }
+        return json({
+          success: true,
+          epochMs: Date.now(),
+          timezone: "Asia/Tehran"
+        }, 200, corsHeaders(origin));
+      }
       return json({ success: true, status: "ready", version: WORKER_VERSION, providers: { gemini: !!env.GEMINI_API_KEY, cloudflareAI: !!env.AI?.run, groq: !!env.GROQ_API_KEY }, primaryModel: GEMINI_MODEL, fallbackModels: [MODEL, FALLBACK_MODEL, QWEN_FALLBACK_MODEL, "groq/qwen3.8-27b"] });
     }
 
