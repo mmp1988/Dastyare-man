@@ -4782,7 +4782,7 @@
         groups.get(groupKey).push(item);
       });
       const renderHistoryItem = item => `
-        <div style="background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:13px;padding:10px;">
+        <div data-history-record-id="${encodeURIComponent(item.id)}" data-history-source="${item.source}" style="background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:13px;padding:10px;">
           <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;">
             <strong style="font-size:.84rem;">${escapeClientText(item.service)}</strong>
             <small style="color:var(--accent);white-space:nowrap;">${item.dateKey?formatJalaliFull(item.dateKey):''}${item.dateKey&&item.time?' • ':''}${item.time?toPersianDigits(item.time):''}</small>
@@ -4820,6 +4820,17 @@
         </details>`;
       }).join('');
       box.querySelectorAll('img[data-photo-ref]').forEach(img=>{ setClientPhotoImage(img,img.getAttribute('data-photo-ref')); });
+      box.querySelectorAll('[data-history-record-id] img[data-photo-ref]').forEach(img=>{
+        const kind=img.alt==='قبل'?'before':img.alt==='بعد'?'after':img.alt==='عکس جلسه'?'work':'';
+        if(!kind)return;
+        const card=img.closest('[data-history-record-id]');if(!card||card.querySelector('[data-photo-delete="'+kind+'"]'))return;
+        const button=document.createElement('button');button.type='button';button.className='mini-btn del';
+        button.style.cssText='width:100%;margin-top:5px;';
+        button.textContent=kind==='before'?'🗑️ حذف عکس قبل':kind==='after'?'🗑️ حذف عکس بعد':'🗑️ حذف عکس تکمیلی';
+        button.dataset.photoDelete=kind;
+        button.addEventListener('click',()=>deleteClientRecordPhoto(encodeURIComponent(key),encodeURIComponent(card.dataset.historyRecordId),kind));
+        img.insertAdjacentElement('afterend',button);
+      });
     }
 
     function renderClientScheduledAppointments(key) {
