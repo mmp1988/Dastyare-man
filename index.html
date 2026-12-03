@@ -1878,6 +1878,7 @@
             <label class="btn-secondary" for="clientProfileCameraInput" style="cursor:pointer;">📷 عکس با دوربین</label>
             <label class="btn-secondary" for="clientProfilePhotoInput" style="cursor:pointer;">🖼️ انتخاب از گالری</label>
           </div>
+          <button type="button" id="deleteClientProfilePhotoBtn" class="btn-secondary" style="display:none;width:100%;margin-top:7px;color:var(--danger);border-color:var(--danger);" onclick="deleteClientProfilePhoto()">🗑️ حذف عکس پروفایل</button>
           <input id="clientProfileCameraInput" type="file" accept="image/*" capture="environment" style="display:none;" onchange="handleClientPhoto(event,'profile')" />
           <input id="clientProfilePhotoInput" type="file" accept="image/*" style="display:none;" onchange="handleClientPhoto(event,'profile')" />
         </div>
@@ -2047,7 +2048,7 @@
 </div>
 <input type="file" id="clientBeforePhotoInput" accept="image/*" style="display:none;" onchange="handleClientPhoto(event,'before')" />
 <input type="file" id="clientBeforePhotoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleClientPhoto(event,'before')" />
-            <small id="clientBeforePhotoStatus" style="color:var(--text-secondary);">با دوربین پشت، قبل از شروع کار عکس بگیر.</small><div id="clientBeforePhotoPreview" class="client-upload-photo-preview" style="display:none;margin-top:8px;"><img alt="پیش‌نمایش عکس قبل" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:var(--bg-secondary);" /></div>
+            <small id="clientBeforePhotoStatus" style="color:var(--text-secondary);">با دوربین پشت، قبل از شروع کار عکس بگیر.</small><div id="clientBeforePhotoPreview" class="client-upload-photo-preview" style="display:none;margin-top:8px;"><img alt="پیش‌نمایش عکس قبل" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:var(--bg-secondary);" /><button type="button" class="btn-secondary" style="width:100%;margin-top:6px;color:var(--danger);" onclick="deletePendingClientPhoto('before')">🗑️ حذف عکس قبل</button></div>
           </div>
           <div class="form-group full">
             <label>✨ عکس بعد از انجام خدمت (اختیاری)</label>
@@ -2057,7 +2058,7 @@
 </div>
 <input type="file" id="clientAfterPhotoInput" accept="image/*" style="display:none;" onchange="handleClientPhoto(event,'after')" />
 <input type="file" id="clientAfterPhotoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleClientPhoto(event,'after')" />
-            <small id="clientAfterPhotoStatus" style="color:var(--text-secondary);">بعد از اتمام کار، عکس نتیجه را با همان زاویه و نور ثبت کن.</small><div id="clientAfterPhotoPreview" class="client-upload-photo-preview" style="display:none;margin-top:8px;"><img alt="پیش‌نمایش عکس بعد" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:var(--bg-secondary);" /></div>
+            <small id="clientAfterPhotoStatus" style="color:var(--text-secondary);">بعد از اتمام کار، عکس نتیجه را با همان زاویه و نور ثبت کن.</small><div id="clientAfterPhotoPreview" class="client-upload-photo-preview" style="display:none;margin-top:8px;"><img alt="پیش‌نمایش عکس بعد" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:var(--bg-secondary);" /><button type="button" class="btn-secondary" style="width:100%;margin-top:6px;color:var(--danger);" onclick="deletePendingClientPhoto('after')">🗑️ حذف عکس بعد</button></div>
           </div>
           <div class="form-group full">
             <label>عکس تکمیلی جلسه (اختیاری)</label>
@@ -2067,7 +2068,7 @@
 </div>
 <input type="file" id="clientWorkPhotoInput" accept="image/*" style="display:none;" onchange="handleClientPhoto(event,'work')" />
 <input type="file" id="clientWorkPhotoCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleClientPhoto(event,'work')" />
-            <small id="clientWorkPhotoStatus" style="color:var(--text-secondary);">عکس‌های اصلی بدون فشرده‌سازی ذخیره می‌شوند.</small><div id="clientWorkPhotoPreview" class="client-upload-photo-preview" style="display:none;margin-top:8px;"><img alt="پیش‌نمایش عکس تکمیلی" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:var(--bg-secondary);" /></div>
+            <small id="clientWorkPhotoStatus" style="color:var(--text-secondary);">عکس‌های اصلی بدون فشرده‌سازی ذخیره می‌شوند.</small><div id="clientWorkPhotoPreview" class="client-upload-photo-preview" style="display:none;margin-top:8px;"><img alt="پیش‌نمایش عکس تکمیلی" style="width:100%;max-height:180px;object-fit:contain;border-radius:10px;background:var(--bg-secondary);" /><button type="button" class="btn-secondary" style="width:100%;margin-top:6px;color:var(--danger);" onclick="deletePendingClientPhoto('work')">🗑️ حذف عکس تکمیلی</button></div>
           </div>
           <div class="form-group full" style="border:1px solid var(--border-subtle);border-radius:12px;padding:10px;background:var(--bg-secondary);">
             <label>🖼️ آرشیو عکس مشتری</label>
@@ -4273,6 +4274,8 @@
       img.src = p.photo || '';
       img.style.display = p.photo ? 'block' : 'none';
       document.getElementById('clientProfilePhotoEmpty').style.display = (p.photo || p.photoRef) ? 'none' : 'grid';
+      const profileDeleteButton=document.getElementById('deleteClientProfilePhotoBtn');
+      if(profileDeleteButton)profileDeleteButton.style.display=(p.photo||p.photoRef)?'block':'none';
       const fullPanel=document.getElementById('clientProfileFullPhotoPanel'),fullImg=document.getElementById('clientProfileFullPhoto');
       fullPanel.style.display=(p.photo||p.photoRef)?'block':'none';
       fullImg.src=p.photo||'';
@@ -9653,7 +9656,7 @@
       if(target==='profile'){
         const old=p.photoRef;p.photoRef=ref;p.photo='';p.photoZoom=100;p.photoUpdatedAt=Date.now();saveData();
         const url=URL.createObjectURL(blob),preview=document.getElementById('clientProfilePhotoPreview'),full=document.getElementById('clientProfileFullPhoto');
-        preview.src=url;preview.style.display='block';full.src=url;document.getElementById('clientProfileFullPhotoPanel').style.display='block';document.getElementById('clientProfilePhotoEmpty').style.display='none';
+        preview.src=url;preview.style.display='block';full.src=url;document.getElementById('clientProfileFullPhotoPanel').style.display='block';document.getElementById('clientProfilePhotoEmpty').style.display='none';const deleteButton=document.getElementById('deleteClientProfilePhotoBtn');if(deleteButton)deleteButton.style.display='block';
         if(old&&old!==ref){try{const db=await openClientPhotoDB();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(old);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(e){}}
         window.closeProfilePhotoEditor();showToast('عکس پروفایل با اندازه ۱۰۲۴×۱۰۲۴ در حافظه گوشی ذخیره شد ✨');return;
       }
