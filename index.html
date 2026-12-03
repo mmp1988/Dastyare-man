@@ -9442,6 +9442,58 @@
       const key=String(document.getElementById('clientRecordKey')?.value||'');if(!key){showToast('ابتدا پرونده مشتری را باز کن.');input.value='';return;}
       openProfilePhotoEditor(file,'archive');input.value='';
     }
+
+    async function removeClientPhotoBlob(photoRef) {
+      if(!photoRef || String(photoRef).startsWith('data:'))return;
+      const cached=clientPhotoObjectUrls.get(String(photoRef));
+      if(cached){try{URL.revokeObjectURL(cached);}catch(e){}clientPhotoObjectUrls.delete(String(photoRef));}
+      const db=await openClientPhotoDB();
+      try{await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(photoRef);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error||new Error('Photo delete failed'));tx.onabort=()=>reject(tx.error||new Error('Photo delete aborted'));});}
+      finally{db.close();}
+    }
+    async function deleteClientProfilePhoto() {
+      const key=document.getElementById('clientRecordKey')?.value,p=key?getClientProfile(key):null;
+      if(!p||(!p.photoRef&&!p.photo))return;
+      if(!confirm('عکس پروفایل این مشتری حذف شود؟ اطلاعات و پرونده مشتری باقی می‌ماند.'))return;
+      const ref=p.photoRef;p.photoRef='';p.photo='';p.photoUpdatedAt=Date.now();
+      try{if(ref)await removeClientPhotoBlob(ref);}catch(e){}
+      const preview=document.getElementById('clientProfilePhotoPreview'),full=document.getElementById('clientProfileFullPhoto');
+      if(preview){preview.removeAttribute('src');preview.style.display='none';}
+      if(full)full.removeAttribute('src');
+      document.getElementById('clientProfileFullPhotoPanel').style.display='none';
+      document.getElementById('clientProfilePhotoEmpty').style.display='grid';
+      const button=document.getElementById('deleteClientProfilePhotoBtn');if(button)button.style.display='none';
+      saveData();renderClientsTab();showToast('عکس پروفایل حذف شد؛ پرونده مشتری حفظ شد.');
+    }
+    async function deletePendingClientPhoto(kind) {
+      const refs={before:pendingClientBeforePhoto,after:pendingClientAfterPhoto,work:pendingClientWorkPhoto};
+      const ref=refs[kind];if(!ref)return;
+      if(!confirm('این عکسِ هنوز ثبت‌نشده حذف شود؟'))return;
+      if(kind==='before')pendingClientBeforePhoto='';
+      if(kind==='after')pendingClientAfterPhoto='';
+      if(kind==='work')pendingClientWorkPhoto='';
+      try{await removeClientPhotoBlob(ref);}catch(e){}
+      const ids={before:'clientBeforePhotoPreview',after:'clientAfterPhotoPreview',work:'clientWorkPhotoPreview'};
+      const box=document.getElementById(ids[kind]);if(box){const img=box.querySelector('img');if(img){const url=img.dataset.previewUrl;if(url){try{URL.revokeObjectURL(url);}catch(e){}}img.removeAttribute('src');img.dataset.previewUrl='';}box.style.display='none';}
+      const statusIds={before:'clientBeforePhotoStatus',after:'clientAfterPhotoStatus',work:'clientWorkPhotoStatus'};
+      const defaults={before:'با دوربین پشت، قبل از شروع کار عکس بگیر.',after:'بعد از اتمام کار، عکس نتیجه را با همان زاویه و نور ثبت کن.',work:'عکس‌های اصلی بدون فشرده‌سازی ذخیره می‌شوند.'};
+      document.getElementById(statusIds[kind]).textContent=defaults[kind];
+      showToast('عکس حذف شد؛ هنوز سابقه‌ای ثبت نشده است.');
+    }
+    async function deleteClientRecordPhoto(encodedKey,encodedRecordId,kind) {
+      const key=decodeURIComponent(encodedKey),id=decodeURIComponent(encodedRecordId),p=(appData.clientProfiles||{})[key];
+      if(!p)return;
+      const record=(p.records||[]).find(x=>String(x.id)===id);if(!record)return;
+      const field={before:'beforePhotoRef',after:'afterPhotoRef',work:'photoRef'}[kind];if(!field||!record[field])return;
+      const labels={before:'عکس قبل',after:'عکس بعد',work:'عکس تکمیلی'};
+      if(!confirm(labels[kind]+' از این سابقه حذف شود؟ خود سابقه و بقیه اطلاعات باقی می‌ماند.'))return;
+      const ref=record[field];record[field]='';if(kind==='work')record.photo='';
+      record.updatedAt=Date.now();
+      try{await removeClientPhotoBlob(ref);}catch(e){}
+      saveData();renderClientHistory(key);renderClientSmartOverview(key);renderClientsTab();
+      showToast(labels[kind]+' حذف شد؛ سابقه مشتری باقی ماند.');
+    }
+
     function renderClientPhotoArchive(key) {
       const root=document.getElementById('clientPhotoArchiveList');if(!root)return;
       const p=(appData.clientProfiles||{})[key]||{},items=Array.isArray(p.photoArchive)?p.photoArchive:[];
