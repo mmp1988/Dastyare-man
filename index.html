@@ -4820,7 +4820,7 @@
         </details>`;
       }).join('');
       box.querySelectorAll('img[data-photo-ref]').forEach(img=>{ setClientPhotoImage(img,img.getAttribute('data-photo-ref')); });
-      box.querySelectorAll('[data-history-record-id] img[data-photo-ref]').forEach(img=>{
+      box.querySelectorAll('[data-history-record-id] img[data-photo-ref], [data-history-record-id] img[alt="عکس جلسه"]').forEach(img=>{
         const kind=img.alt==='قبل'?'before':img.alt==='بعد'?'after':img.alt==='عکس جلسه'?'work':'';
         if(!kind)return;
         const card=img.closest('[data-history-record-id]');if(!card||card.dataset.historySource!=='record'||card.querySelector('[data-photo-delete="'+kind+'"]'))return;
@@ -9521,7 +9521,7 @@
       const item=(p.photoArchive||[]).find(x=>x.id===id);if(!item)return;
       if(!confirm('این عکس از آرشیو مشتری حذف شود؟'))return;
       p.photoArchive=(p.photoArchive||[]).filter(x=>x.id!==id);
-      try{const db=await openClientPhotoDB();await new Promise((resolve,reject)=>{const tx=db.transaction('photos','readwrite');tx.objectStore('photos').delete(item.photoRef);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});db.close();}catch(e){}
+      try{await removeClientPhotoBlob(item.photoRef);}catch(e){}
       saveData();renderClientPhotoArchive(key);showToast('عکس از آرشیو حذف شد.');
     }
 
