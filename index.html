@@ -4823,12 +4823,12 @@
       box.querySelectorAll('[data-history-record-id] img[data-photo-ref]').forEach(img=>{
         const kind=img.alt==='قبل'?'before':img.alt==='بعد'?'after':img.alt==='عکس جلسه'?'work':'';
         if(!kind)return;
-        const card=img.closest('[data-history-record-id]');if(!card||card.querySelector('[data-photo-delete="'+kind+'"]'))return;
+        const card=img.closest('[data-history-record-id]');if(!card||card.dataset.historySource!=='record'||card.querySelector('[data-photo-delete="'+kind+'"]'))return;
         const button=document.createElement('button');button.type='button';button.className='mini-btn del';
         button.style.cssText='width:100%;margin-top:5px;';
         button.textContent=kind==='before'?'🗑️ حذف عکس قبل':kind==='after'?'🗑️ حذف عکس بعد':'🗑️ حذف عکس تکمیلی';
         button.dataset.photoDelete=kind;
-        button.addEventListener('click',()=>deleteClientRecordPhoto(encodeURIComponent(key),encodeURIComponent(card.dataset.historyRecordId),kind));
+        button.addEventListener('click',()=>deleteClientRecordPhoto(encodeURIComponent(key),card.dataset.historyRecordId,kind));
         img.insertAdjacentElement('afterend',button);
       });
     }
