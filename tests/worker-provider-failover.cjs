@@ -14,6 +14,8 @@ const post = async (worker, env, body) => {
 };
 
 (async () => {
+  // Gemini 3 uses explicit thinking levels; command extraction is MINIMAL while
+  // the conversational router is configured for LOW and ordinary replies for MEDIUM.
   // Gemini is the primary AI brain and receives the Persian system/user prompt.
   {
     const worker = await loadWorker("gemini-primary");
