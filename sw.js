@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dastyare-man-final-v108-mina-contextual-rename-safe';
+const CACHE_NAME = 'dastyare-man-final-v109-manual-update-button';
 const PHOTO_CODEC_CACHE = 'mina-photo-codecs-v1';
 const CORE_ASSETS = [
   './',
