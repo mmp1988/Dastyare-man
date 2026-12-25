@@ -48,7 +48,7 @@ for (const [phrase, expected] of intentCases) {
 const bookingParserSource = section('function minaBuildReply(raw)', 'if (/فردا/.test(t)');
 assert.match(bookingParserSource, /const nameMatches = Array\.from\(q\.matchAll/,
   'New customer names must be extracted from the spelling-preserving text, not comparison-normalized text');
-assert.match(bookingParserSource, /const explicitClientName = original\\.match/,
+assert.match(bookingParserSource, /const explicitClientName = original\.match/,
   'The «به اسم آسیه» path must preserve the exact customer name');
 assert.match(bookingParserSource, /t\.includes\(minaCleanText\(name\)\.toLowerCase\(\)\)/,
   'Existing names must compare canonically while retaining their saved spelling');
