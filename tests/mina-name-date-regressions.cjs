@@ -24,6 +24,27 @@ assert.equal(normalizeContext.normalizeName('مینا'), 'مینا',
   'Customer names must remain unchanged by command typo correction');
 assert.equal(normalizeContext.normalizeName('فرداا'), 'فردا',
   'Command typo correction must continue to work');
+
+const intentSource = section('function minaClassifyAppointmentIntent(value)', 'function minaTryManageAppointment(raw)');
+const intentContext = {
+  minaCleanText: value => String(value || '').replace(/[\\s\\u200c]+/g, ' ').trim(),
+  minaNormalizeDigits: value => String(value || '')
+};
+vm.runInNewContext(intentSource + '\\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
+const intentCases = [
+  ['مژده رو از تقویم بردار', 'isDelete'],
+  ['نوبت مژده رو حذف کن', 'isDelete'],
+  ['دیگه نمی‌تونه بیاد، نوبتش رو کنسل کن', 'isCancel'],
+  ['نوبت مژده رو ببر برای فردا', 'isMove'],
+  ['ساعتش رو عوض کن', 'isMove'],
+  ['وقت مژده رو بنداز پنجشنبه', 'isMove'],
+  ['جابجاش کن', 'isMove']
+];
+for (const [phrase, expected] of intentCases) {
+  assert.equal(intentContext.classify(phrase)[expected], true,
+    'Mina must understand natural appointment instruction: ' + phrase);
+}
+
 const bookingParserSource = section('function minaBuildReply(raw)', 'if (/فردا/.test(t)');
 assert.match(bookingParserSource, /const nameMatches = Array\.from\(q\.matchAll/,
   'New customer names must be extracted from the spelling-preserving text, not comparison-normalized text');
