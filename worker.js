@@ -78,7 +78,7 @@ async function runGeminiModel(env, input, model = GEMINI_MODEL) {
   if (!contents.length) throw new Error("Gemini request has no user content");
   const generationConfig = {
     maxOutputTokens: Math.min(Number(input.max_tokens) || 700, 1000),
-    temperature: input.temperature ?? 0.2
+    ...(input.thinking_level ? { thinkingConfig: { thinkingLevel: String(input.thinking_level).toUpperCase() } } : {})
   };
   const schema = input.response_format?.json_schema?.schema;
   if (input.response_format && schema) {
@@ -441,6 +441,7 @@ export default {
           { role: "user", content: message }
         ],
         max_tokens: routeMode ? 768 : understandMode ? 256 : 768,
+        thinking_level: routeMode ? "LOW" : understandMode ? "MINIMAL" : "MEDIUM",
         temperature: (understandMode || routeMode) ? 0.05 : 0.35,
         // Disable the model's private reasoning channel so the constrained JSON
         // command is returned in message.content instead of exhausting the token budget.
