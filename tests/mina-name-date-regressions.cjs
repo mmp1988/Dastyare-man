@@ -157,3 +157,7 @@ assert.ok(source.includes('const explicitExistingRenameTarget = isRename && mina
   'An explicitly referenced existing appointment must resolve by its date/time, not the new customer name');
 assert.ok(source.includes('const fullNameMatches = explicitExistingRenameTarget ? [] : selectable.filter(a => {'),
   'Existing customer history must not hijack the explicitly referenced unnamed appointment');
+assert.ok(source.includes('if (explicitExistingRenameTarget && (!targetDate || !targetTime)) {'),
+  'An explicit rename must fail closed instead of selecting an unrelated single old appointment when date/time parsing fails');
+assert.ok(source.includes('(!isMove || explicitExistingRenameTarget)'),
+  'The original appointment time must still filter candidates when rename language also contains «تغییر بده»');
