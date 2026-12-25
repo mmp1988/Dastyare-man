@@ -117,7 +117,7 @@ jobs:
             const response = await fetch(base, {
               method: 'POST',
               headers: { Origin: origin, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ mode: 'route', enableReview: true, message: 'برای ۵ روز دیگر یک نوبت به نام آزمایشی ثبت کن' }),
+              body: JSON.stringify({ mode: 'route', enableReview: true, message: 'برای ۵ روز دیگر ساعت ۱۶ برای خدمت ترمیم مژه به نام آزمایشی نوبت ثبت کن' }),
               signal: AbortSignal.timeout(60000),
               cache: 'no-store'
             });
