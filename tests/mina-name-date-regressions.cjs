@@ -27,10 +27,10 @@ assert.equal(normalizeContext.normalizeName('فرداا'), 'فردا',
 
 const intentSource = section('function minaClassifyAppointmentIntent(value)', 'function minaTryManageAppointment(raw)');
 const intentContext = {
-  minaCleanText: value => String(value || '').replace(/[\\s\\u200c]+/g, ' ').trim(),
+  minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaNormalizeDigits: value => String(value || '')
 };
-vm.runInNewContext(intentSource + '\\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
+vm.runInNewContext(intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
 const intentCases = [
   ['مژده رو از تقویم بردار', 'isDelete'],
   ['نوبت مژده رو حذف کن', 'isDelete'],
@@ -91,7 +91,7 @@ assert.ok(learningContext.saved >= 2,
   'Learning must persist to the app data store');
 const relativeDateSource = section('function minaParseRelativeJalaliDate(text, baseKey)', 'function minaTryManageAppointment(raw)');
 const relativeDateContext = {
-  minaCleanText: value => String(value || '').replace(/[\u064B-\u065F\u0670\u0640]/g, '').replace(/[\s\u200c]+/g, ' ').trim(),
+  minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaPersianNumberValue: value => ({ 'یک':1, 'یه':1, 'دو':2, 'سه':3, 'چهار':4, 'پنج':5, 'شش':6, 'هفت':7, 'هشت':8, 'نه':9, 'ده':10 }[value] ?? Number(value)),
   getTodayKey: () => '1405-09-07',
   addDaysToJalaliKey: (base, days) => base + '+' + days
