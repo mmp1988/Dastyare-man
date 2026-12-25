@@ -102,6 +102,14 @@ assert.match(source, /minaResolveLearnedClientName\(cleanClientName/,
   'Previously corrected customer-name spellings must be applied to later bookings');
 assert.match(source, /const cleanClientName = value =>/,
   'Booking name extraction must strip prepositions from customer names');
+assert.ok(source.includes('const isRename = /(?:به\\s+(?:نام|اسم)\\s+)/u.test(text)'),
+  'An explicit «به نام ...» correction must be treated as an appointment rename');
+assert.match(source, /isMove \|\| isRename \|\|/,
+  'Appointment rename intent must pass the appointment mutation gate');
+assert.match(source, /isDone && !isRename\) return null/,
+  'A rename ending in «ثبت کن» must not be misrouted as a new booking');
+assert.match(source, /نام همان نوبت از/,
+  'Mina must confirm that the selected appointment name, not a new appointment, was changed');
 assert.match(source, /pronounAppointmentMutationFollowup[\s\S]*?pronounAppointmentFollowup \|\| pronounAppointmentMutationFollowup/,
   'Short cancel/delete/edit follow-ups must resolve through the last selected appointment');
 assert.match(source, /const pronounAppointmentMutationFollowup = !hasAppointmentWord && !!minaLastReferencedAppointmentId/,

@@ -8613,6 +8613,7 @@
       const asksDate = /(?:فردا|پس\s*فردا|امروز|پسفردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}\s+(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)|(?:\d{1,3}|یک|یه|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد)\s*(?:روز|هفته)\s*(?:بعد|دیگه|دیگر|آینده|پیش|قبل|گذشته)|هفته\s*(?:بعد|دیگه|دیگر|آینده))/u.test(text);
       const terminalDestinationPhrase = /(?:نوبت|رزرو|وقت)\s+[آ-یءئؤإأ‌\-]{2,30}\s+(?:رو|را)\s+(?:(?:برای)\s*)?(?:امروز|فردا|پس\s*فردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه|\d{4}[\/\-]\d{1,2}[\/\-]\d{1,2}|\d{1,2}\s+(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)).*(?:\s)(?:کن|بکن|بشه|باشه)$/u.test(text);
       const namedSlotChange = /(?:نوبت|رزرو|وقت)\s+[آ-یءئؤإأ‌\-]{2,30}\s+(?:رو|را)\s+(?:(?:ساعت|روز|تاریخ)\s*)?(?:\d{1,2}\s*[:٫.]\s*\d{1,2}|\d{1,2}\s+و\s+\d{1,2}\s*دقیقه|\d{1,2}\s*(?:صبح|ظهر|بعدازظهر|عصر|شب)|امروز|فردا|پس\s*فردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه)/u.test(text);
+      const isRename = /(?:به\s+(?:نام|اسم)\s+)/u.test(text) && /(?:نوبت|رزرو|وقت)/u.test(text);
       const isMove = contextualFollowup || terminalDestinationPhrase || namedSlotChange ||
         /(?:نوبت|رزرو|وقت)\s+.{2,80}?\s+(?:رو|را)\s+(?:(?:ساعت|روز|تاریخ)\s*)?(?:\d{1,2}\s*[:٫.]\s*\d{1,2}|\d{1,2}\s+و\s+\d{1,2}\s*دقیقه|\d{1,2}\s*(?:صبح|ظهر|بعدازظهر|عصر|شب)|امروز|فردا|پس\s*فردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه)/u.test(text) ||
         /(?:تغییر|عوض|ویرایش|اصلاح|منتقل|جابجا|جابه.?جا|ببر|ببرش|بکنش|بچرخون|بنداز|جا\s*به\s*جا|جابجاش|درستش\s*کن|اصلاحش\s*کن|(?:رو|را)\s+(?:بکن|بذار|بزار)|نوبت(?:ش)?(?:و|\s*رو|\s*را)?\s*(?:بکن|بسه|بذار|بزار)|(?:نوبت|رزرو|وقت)\s+[آ-یءئؤإأ‌\-]{2,30}\s+(?:(?:رو|را)\s*)?(?:بکن|بسه|بذار|بزار))/u.test(text);
@@ -8623,8 +8624,8 @@
           /(?:\d|ساعت|دقیقه|ربع|صبح|ظهر|بعدازظهر|عصر|شب|امروز|فردا|پس\s*فردا)/u.test(requestedService))) requestedService = '';
       if (/(?:لغو|کنسل|حذف|پاک|عوض|تغییر|جابجا|جابه.?جا)\s*(?:نکن|نشه|نشود|نکنه)/u.test(text)) return 'باشه عزیزم؛ هیچ تغییری روی نوبت انجام ندادم 💗';
       const isCreation = /(?:ثبت|رزرو|بگیر|اضافه|ذخیره|سیو|نوبت\s+بده)/u.test(text);
-      if (isCreation && !isDelete && !isCancel && !isDone) return null;
-      if (!(isDelete || isCancel || isDone || isMove || ((asksTime || asksDate) && /(?:تغییر|عوض|منتقل|جابجا|جابه.?جا|ببر|بنداز)/u.test(text)))) return null;
+      if (isCreation && !isDelete && !isCancel && !isDone && !isRename) return null;
+      if (!(isDelete || isCancel || isDone || isMove || isRename || ((asksTime || asksDate) && /(?:تغییر|عوض|منتقل|جابجا|جابه.?جا|ببر|بنداز)/u.test(text)))) return null;
 
       const allAppointments = (appData.appointments || []).filter(a => a);
       const active = allAppointments.filter(a => a.status !== 'canceled' && a.status !== 'done');
@@ -8731,6 +8732,34 @@
       if (candidates.length !== 1) return 'نوبت موردنظرت رو با این مشخصات پیدا نکردم؛ اسم مشتری یا تاریخش رو بگو عزیزم 🌷';
       const appt = candidates[0];
       minaLastReferencedAppointmentId = appt.id;
+
+      // Rename only the appointment selected by its Jalali date/time; never create a duplicate.
+      if (isRename && !isDelete && !isCancel && !isDone) {
+        const renameMatch = expanded.match(/(?:به\s+(?:نام|اسم)\s+)(.+)$/u);
+        const requestedClientName = renameMatch
+          ? renameMatch[1].replace(/\s*(?:(?:رو|را)\s*)?(?:ثبت(?:ش)?\s*کن|بکن|بشه|باشه)\s*$/u, '').trim()
+          : '';
+        if (!requestedClientName || requestedClientName.length > 60 ||
+            /(?:نوبت|رزرو|وقت|ساعت|دقیقه|امروز|فردا|پس\s*فردا|ثبت)\s*$/u.test(requestedClientName)) {
+          return 'اسم مشتری رو کامل متوجه نشدم؛ هیچ تغییری ندادم. فقط نام دقیق مشتری رو بعد از «به نام» بفرست 💗';
+        }
+        const previousClientName = String(appt.clientName || '').trim();
+        appt.clientName = requestedClientName;
+        const profileKey = ensureClientProfileForAppointment(appt);
+        if (profileKey) {
+          const profile = getClientProfile(profileKey);
+          profile.name = requestedClientName;
+          appt.clientId = profile.clientId || appt.clientId || '';
+        }
+        saveData();
+        if (typeof renderClientsTab === 'function') renderClientsTab();
+        if (typeof renderCalendar === 'function') renderCalendar();
+        if (typeof renderDaySchedule === 'function') renderDaySchedule();
+        return 'انجام شد عزیزم 🌸 نام همان نوبت از «' + (previousClientName || 'بدون نام') +
+          '» به «' + requestedClientName + '» تغییر کرد. تاریخ و ساعت نوبت دست‌نخورده موند 💗';
+      }
+
+
 
       if (isMove && !isDelete && !isCancel && !isDone && !asksTime && !asksDate && requestedService) {
         const previousService = appt.service || 'خدمت ثبت‌نشده';
