@@ -33,10 +33,10 @@ const intentContext = {
 vm.runInNewContext(intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
 const renameSource = section('function minaHasExplicitExistingAppointmentReference(value)', 'function minaClassifyAppointmentIntent(value)');
 const renameContext = {
-  minaCleanText: value => String(value || '').replace(/[\\s\\u200c]+/g, ' ').trim(),
+  minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaNormalizeDigits: value => String(value || '')
 };
-vm.runInNewContext(renameSource + '\\nthis.hasExisting = minaHasExplicitExistingAppointmentReference; this.isRename = minaIsExplicitAppointmentRename;', renameContext);
+vm.runInNewContext(renameSource + '\nthis.hasExisting = minaHasExplicitExistingAppointmentReference; this.isRename = minaIsExplicitAppointmentRename;', renameContext);
 const spouseConversation = 'این نوبتی که برای یکشنبه ۶ دی ساعت ۳ ثبت کردی به نام مژده نژاد محرمی ثبت کن';
 assert.equal(renameContext.hasExisting(spouseConversation), true,
   'The spouse conversation must explicitly reference an already-created appointment');
