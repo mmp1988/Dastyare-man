@@ -53,7 +53,8 @@ assert.equal(dateParserContext.extractDate(spouseConversation), '1405-10-06',
 const clockParserSource = section('function minaParseReminderClock(raw)', 'function minaFindReferencedAppointment(raw)');
 const clockParserContext = {
   minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
-  minaExpandSpokenTime: value => String(value || ''),
+  minaExpandSpokenTime: value => String(value || '').replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))),
+  minaNormalizeDigits: value => String(value || '').replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))),
   minaPersianNumberValue: value => ({ 'یک':1, 'یه':1, 'دو':2, 'سه':3, 'چهار':4, 'پنج':5, 'شش':6, 'هفت':7, 'هشت':8, 'نه':9, 'ده':10 }[value] ?? Number(value)),
   pad2: value => String(value).padStart(2, '0')
 };
