@@ -6274,11 +6274,15 @@
       }
       if (/^(?:(?:بله|آره|اره)\s*)?(?:تایید|تأیید)(?:\s*(?:ثبتش کن|ثبت کن|کن))?$|^(?:بله|آره|اره|تایید کن|تأیید کن|ثبت کن|درسته|اوکی|باشه)$/u.test(t) && minaPendingBooking) {
         const p = minaPendingBooking;
-        minaPendingBooking = null;
+        // Keep the confirmation pending until storage has been read back successfully.
+        // If a conflict or storage error occurs, Mina can continue the same booking safely.
         const exists = (appData.appointments || []).some(a =>
           a.dateKey === p.dateKey && a.time === p.time &&
           String(a.clientName || '').trim() === p.clientName && a.status !== 'canceled');
-        if (exists) return 'این نوبت با همین مشخصات از قبل ثبت شده بود؛ دوباره ثبتش نکردم 💗';
+        if (exists) {
+          minaPendingBooking = null;
+          return 'این نوبت با همین مشخصات از قبل ثبت شده بود؛ دوباره ثبتش نکردم 💗';
+        }
         const historicalPendingDate = p.dateKey < getTodayKey();
         const conflict = !historicalPendingDate && hasAppointmentSlotConflict(p.dateKey, p.time, null);
         if (conflict) return 'این ساعت قبلاً رزرو شده عزیزم؛ برای اینکه دو مشتری هم‌زمان ثبت نشن، لطفاً ساعت دیگری انتخاب کن 💗';
@@ -6314,6 +6318,7 @@
         viewMonth = Number(appointment.dateKey.slice(5,7));
         showFollowupOnly = false;
         saveData();
+        minaPendingBooking = null;
         if (typeof renderCalendar === 'function') renderCalendar();
         if (typeof renderDaySchedule === 'function') renderDaySchedule();
         
@@ -7159,6 +7164,15 @@
       }
       try {
         await sendMinaMessageCore();
+      } catch (error) {
+        console.error('Mina message/action failed:', error);
+        const persistenceFailure = error && (error.code === 'MINA_PERSISTENCE_FAILED' || error.code === 'MINA_PERSISTENCE_READ_FAILED');
+        addMinaMessage(
+          persistenceFailure
+            ? 'ذخیره اطلاعات انجام نشد؛ تغییر ناموفق بود و به وضعیت قبلی برگشت. هیچ موفقیتی ثبت نکردم. فضای ذخیره‌سازی گوشی رو بررسی کن و دوباره تلاش کن. ⚠️'
+            : 'در اجرای این درخواست خطایی پیش اومد؛ نمی‌خوام اشتباه بگم انجام شده. لطفاً دوباره تلاش کن. 💗',
+          'assistant'
+        );
       } finally {
         minaMessageInFlight = false;
         if (sendButton) {
@@ -7325,11 +7339,15 @@
         if (localActionResult) reply = localActionResult;
       }
 
-      // Cloud intent is authoritative while online. If the cloud router is unavailable,
-      // fail visibly instead of silently switching back to local pattern-based interpretation.
-      // The local adapter below only executes the cloud-approved canonical operation.
-      if (routedCommand) {
-        reply = minaBuildReply(routedCommand);
+      // Cloud intent is authoritative online, but the original utterance is the source
+      // of truth for customer names, appointment references and follow-up pronouns.
+      // Execute the approved intent against the original Persian message first; use the
+      // canonical command only as a fallback when the local executor cannot resolve it.
+      // A rejected/failed independent review must never reach an executor.
+      if (routedCommand && cloudOperationBlocked) {
+        reply = reply || 'بازبینی درخواست کامل نشد؛ برای جلوگیری از تغییر اشتباه، هیچ اطلاعاتی دست‌کاری نشد. لطفاً دوباره تلاش کن. 💗';
+      } else if (routedCommand) {
+        reply = minaExecuteApprovedAction(message, routedCommand);
       } else if (navigator.onLine && !reply && !cloudOperationBlocked) {
         reply = 'هسته هوشمند پاسخ قابل‌اجرایی برای این درخواست برنگرداند؛ هیچ نوبت یا تغییری ذخیره نشده است. لطفاً کمی بعد دوباره تلاش کن.';
       } else if ((!navigator.onLine || cloudRoutingUnavailable) && !reply) {
@@ -7381,6 +7399,33 @@
       addMinaMessage(reply, 'assistant');
     }
 
+
+    // Execute cloud-approved operations using the user's exact wording first.
+    // This preserves the real customer name and session reference instead of trusting
+    // a paraphrase that may omit a name, date, or the target of «همون نوبت».
+    function minaExecuteApprovedAction(originalMessage, canonicalCommand) {
+      try {
+        const original = String(originalMessage || '').trim();
+        const localExecutors = [
+          () => minaTryManageClientFromMessage(original),
+          () => minaTryAddClientFromMessage(original),
+          () => minaTryManageAppointment(original)
+        ];
+        for (const execute of localExecutors) {
+          const result = execute();
+          if (result) return result;
+        }
+        // Canonical intent remains a fallback for commands whose meaning was clarified
+        // by the cloud router, but only after original-text execution had no match.
+        return minaBuildReply(canonicalCommand);
+      } catch (error) {
+        console.error('Mina approved action failed:', error);
+        if (error && (error.code === 'MINA_PERSISTENCE_FAILED' || error.code === 'MINA_PERSISTENCE_READ_FAILED')) {
+          return 'ذخیره اطلاعات انجام نشد؛ تغییر ناموفق بود و به وضعیت قبلی برگشت. هیچ موفقیتی ثبت نکردم. لطفاً فضای ذخیره‌سازی گوشی رو بررسی کن و دوباره تلاش کن. ⚠️';
+        }
+        return 'نتونستم این عملیات رو با اطمینان کامل کنم؛ برای جلوگیری از ثبت یا حذف اشتباه، موفقیتش رو تأیید نمی‌کنم. لطفاً یک بار دیگه با اسم مشتری یا تاریخ نوبت بگو. 💗';
+      }
+    }
 
     // ===== SMART MINA + CALENDAR UPGRADE (offline-first, local data only) =====
     const minaBuildReplyCore = minaBuildReply;
@@ -8524,6 +8569,23 @@
       return null;
     }
 
+    function minaExtractJalaliDateFromText(value) {
+      const text = minaCleanText(minaNormalizeDigits(String(value || ''))).toLocaleLowerCase('fa');
+      const months = {'فروردین':1,'اردیبهشت':2,'خرداد':3,'تیر':4,'مرداد':5,'شهریور':6,'مهر':7,'آبان':8,'آذر':9,'اذر':9,'دی':10,'بهمن':11,'اسفند':12};
+      const monthPattern = '(فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)';
+      const monthMatch = text.match(new RegExp('(?:^|\\s)([0-9]{1,2})\\s*' + monthPattern + '(?:\\s+(14[0-9]{2}))?(?=\\s|$|،|؛)', 'u'));
+      if (monthMatch) {
+        const day=Number(monthMatch[1]), month=months[monthMatch[2]], year=Number(monthMatch[3] || getTodayKey().slice(0,4));
+        if (day>=1 && day<=jalaliMonthDays(year,month)) return year+'-'+pad2(month)+'-'+pad2(day);
+      }
+      const numeric=text.match(/(?:^|\s)(14[0-9]{2})[\/\-.](\d{1,2})[\/\-.](\d{1,2})(?=\s|$|،|؛)/u);
+      if (numeric) {
+        const year=Number(numeric[1]), month=Number(numeric[2]), day=Number(numeric[3]);
+        if (month>=1 && month<=12 && day>=1 && day<=jalaliMonthDays(year,month)) return year+'-'+pad2(month)+'-'+pad2(day);
+      }
+      return null;
+    }
+
     function minaTryManageAppointment(raw) {
       const expanded = minaExpandSpokenTime(minaNormalizeDigits(raw));
       const text = minaCleanText(expanded).toLowerCase();
@@ -8542,7 +8604,7 @@
         pronounAppointmentFollowup || pronounAppointmentMutationFollowup;
       if (!hasAppointmentWord && !contextualFollowup) return null;
 
-      const isDelete = /(?:حذف|پاک(?:\s*کردن|\s*کن|ش\s*کن)?|بردار|از\s*تقویم\s*پاک|کلاً\s*حذف)/u.test(text);
+      const isDelete = /(?:حذف|پاک(?:\s*کردن|\s*کن|ش\s*کن)?|بردار|از\s*تقویم\s*پاک|کلاً\s*حذف|دیگه\s*نگه\s*ندار|از\s*برنامه\s*درش\s*بیار)/u.test(text);
       const isCancel = !isDelete && /(?:لغو(?:ش|\s*کردن|\s*کن)?|کنسل(?:\s*کردن|\s*کن|ش)?|بی\s*خیال\s*نوبت|منتفی|دیگه\s*نمیاد)/u.test(text);
       const isDone = /(?:انجام\s*شد|تموم\s*شد|تمام\s*شد|انجامش\s*دادم|مراجعه\s*کرد|کارش\s*انجام)/u.test(text);
       // Recognize standalone clock expressions such as «۶ عصر» / «سه بعدازظهر»
@@ -8553,7 +8615,7 @@
       const namedSlotChange = /(?:نوبت|رزرو|وقت)\s+[آ-یءئؤإأ‌\-]{2,30}\s+(?:رو|را)\s+(?:(?:ساعت|روز|تاریخ)\s*)?(?:\d{1,2}\s*[:٫.]\s*\d{1,2}|\d{1,2}\s+و\s+\d{1,2}\s*دقیقه|\d{1,2}\s*(?:صبح|ظهر|بعدازظهر|عصر|شب)|امروز|فردا|پس\s*فردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه)/u.test(text);
       const isMove = contextualFollowup || terminalDestinationPhrase || namedSlotChange ||
         /(?:نوبت|رزرو|وقت)\s+.{2,80}?\s+(?:رو|را)\s+(?:(?:ساعت|روز|تاریخ)\s*)?(?:\d{1,2}\s*[:٫.]\s*\d{1,2}|\d{1,2}\s+و\s+\d{1,2}\s*دقیقه|\d{1,2}\s*(?:صبح|ظهر|بعدازظهر|عصر|شب)|امروز|فردا|پس\s*فردا|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه)/u.test(text) ||
-        /(?:تغییر|عوض|منتقل|جابجا|جابه.?جا|ببر|ببرش|بکنش|بچرخون|بنداز|جا\s*به\s*جا|جابجاش|(?:رو|را)\s+(?:بکن|بذار|بزار)|نوبت(?:ش)?(?:و|\s*رو|\s*را)?\s*(?:بکن|بسه|بذار|بزار)|(?:نوبت|رزرو|وقت)\s+[آ-یءئؤإأ‌\-]{2,30}\s+(?:(?:رو|را)\s*)?(?:بکن|بسه|بذار|بزار))/u.test(text);
+        /(?:تغییر|عوض|ویرایش|اصلاح|منتقل|جابجا|جابه.?جا|ببر|ببرش|بکنش|بچرخون|بنداز|جا\s*به\s*جا|جابجاش|درستش\s*کن|اصلاحش\s*کن|(?:رو|را)\s+(?:بکن|بذار|بزار)|نوبت(?:ش)?(?:و|\s*رو|\s*را)?\s*(?:بکن|بسه|بذار|بزار)|(?:نوبت|رزرو|وقت)\s+[آ-یءئؤإأ‌\-]{2,30}\s+(?:(?:رو|را)\s*)?(?:بکن|بسه|بذار|بزار))/u.test(text);
       const serviceTail = text.match(/(?:به|برای)\s+(.+?)\s+(?:تغییر\s*بده|عوض\s*کن|بذار|بزار|قرار\s*بده)/u) ||
         text.match(/(?:تغییر\s*بده|عوض\s*کن|بذار|بزار|قرار\s*بده)\s+(?:به\s+)?(.+)$/u);
       let requestedService = serviceTail ? serviceTail[1].trim() : '';
@@ -8617,18 +8679,36 @@
         }
       }
 
-      // A date after a move verb is the destination, not the identity of the old booking.
-      const dateMatch = text.match(/پس\s*فردا|پسفردا|فردا|امروز/u);
-      const moveVerb = text.match(/تغییر|عوض|منتقل|جابجا|جابه.?جا|ببر|بنداز|بکنش|بچرخون/u);
-      const dateIdentifiesOldBooking = dateMatch && !terminalDestinationPhrase && (!isMove || !moveVerb || dateMatch.index < moveVerb.index);
-      if (dateIdentifiesOldBooking) {
-        const key = /پس\s*فردا|پسفردا/u.test(dateMatch[0])
+      // Dates and times before a move verb identify the existing appointment.
+      // Dates/times after a move verb are destinations and must not select the old record.
+      const moveVerb = text.match(/تغییر|عوض|ویرایش|اصلاح|منتقل|جابجا|جابه.?جا|ببر|بنداز/u);
+      const explicitDate = minaExtractJalaliDateFromText(text);
+      const relativeDateMatch = text.match(/پس\s*فردا|پسفردا|فردا|امروز/u);
+      let targetDate = explicitDate;
+      if (!targetDate && relativeDateMatch) {
+        targetDate = /پس\s*فردا|پسفردا/u.test(relativeDateMatch[0])
           ? addDaysToJalaliKey(getTodayKey(),2)
-          : /فردا/u.test(dateMatch[0])
+          : /فردا/u.test(relativeDateMatch[0])
             ? addDaysToJalaliKey(getTodayKey(),1)
             : getTodayKey();
-        candidates = candidates.filter(a => a.dateKey === key);
-        if (!candidates.length) return 'برای این مشتری در تاریخی که گفتی نوبتی پیدا نکردم؛ هیچ تغییری انجام ندادم 💗';
+      }
+      let datePhrase = '';
+      if (explicitDate) {
+        datePhrase = text.match(/[0-9]{1,2}\s*(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)(?:\s+14[0-9]{2})?/u)?.[0] ||
+          text.match(/14[0-9]{2}[\/\-.][0-9]{1,2}[\/\-.][0-9]{1,2}/u)?.[0] || '';
+      } else if (relativeDateMatch) datePhrase = relativeDateMatch[0];
+      const dateBeforeAction = !moveVerb || !datePhrase || text.indexOf(datePhrase) < moveVerb.index;
+      if (targetDate && dateBeforeAction && !terminalDestinationPhrase) {
+        candidates = candidates.filter(a => a.dateKey === targetDate);
+        if (!candidates.length) return 'برای این مشتری در تاریخ ' + formatJalaliFull(targetDate) + ' نوبتی پیدا نکردم؛ هیچ تغییری انجام ندادم 💗';
+      }
+      const targetTime = minaParseReminderClock(expanded);
+      const timePhrase = targetTime ? String(targetTime) : '';
+      const timeBeforeAction = !moveVerb || !timePhrase || expanded.indexOf(timePhrase) < moveVerb.index;
+      if (targetTime && timeBeforeAction && !isMove) {
+        const normalizedTargetTime = normalizeAppointmentSlotTime(targetTime);
+        candidates = candidates.filter(a => normalizeAppointmentSlotTime(a.time) === normalizedTargetTime);
+        if (!candidates.length) return 'برای این مشتری در ساعت ' + targetTime + ' نوبتی پیدا نکردم؛ هیچ تغییری انجام ندادم 💗';
       }
       if (candidates.length > 1 && /نوبت\s+اصلی/u.test(text)) {
         candidates = candidates.filter(a => !isFollowupAppointment(a));

@@ -4,8 +4,9 @@ const MODEL = "@cf/zai-org/glm-4.7-flash";
 const FALLBACK_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const QWEN_FALLBACK_MODEL = "@cf/qwen/qwen3.8-27b";
 const REVIEW_MODEL = "@cf/openai/gpt-oss-20b";
-const GEMINI_MODEL = "gemini-3.5-flash-lite";
-const WORKER_VERSION = "mina-ai-response-v29-iran-clock-cors";
+const GEMINI_MODEL = "gemini-3.8-flash";
+const GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite";
+const WORKER_VERSION = "mina-ai-response-v30-gemini-38-context-fix";
 const requestWindows = new Map();
 // Per-isolate circuit breakers prevent repeated calls to a provider that is known to be failing.
 const providerCooldowns = new Map();
@@ -67,7 +68,7 @@ function cleanGeminiSchema(value) {
   return cleaned;
 }
 
-async function runGeminiModel(env, input) {
+async function runGeminiModel(env, input, model = GEMINI_MODEL) {
   const messages = Array.isArray(input.messages) ? input.messages : [];
   const systemText = messages.filter(item => item.role === "system").map(item => String(item.content || "")).join("\n\n");
   const contents = messages.filter(item => item.role === "user" || item.role === "assistant").map(item => ({
@@ -77,7 +78,7 @@ async function runGeminiModel(env, input) {
   if (!contents.length) throw new Error("Gemini request has no user content");
   const generationConfig = {
     maxOutputTokens: Math.min(Number(input.max_tokens) || 700, 1000),
-    temperature: input.temperature ?? 0.2
+    ...(input.thinking_level ? { thinkingConfig: { thinkingLevel: String(input.thinking_level).toUpperCase() } } : {})
   };
   const schema = input.response_format?.json_schema?.schema;
   if (input.response_format && schema) {
@@ -89,7 +90,7 @@ async function runGeminiModel(env, input) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 25000);
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
       body: JSON.stringify({
@@ -117,18 +118,27 @@ async function runMinaModel(env, cloudflareModel, input) {
   let attempted = 0;
   let quotaFailures = 0;
 
-  // Gemini is the primary language brain; its API key is held only as a Worker secret.
-  if (env.GEMINI_API_KEY && !providerCoolingDown("gemini:primary")) {
-    attempted++;
-    try {
-      const result = await runGeminiModel(env, input);
-      const failure = modelResultError(result);
-      if (failure) throw failure;
-      return { ...result, _minaProvider: "gemini", _minaModel: GEMINI_MODEL, _minaFallbacks: [] };
-    } catch (error) {
-      const quota = coolDownProvider("gemini:primary", error, 10 * 60 * 1000);
-      if (quota) quotaFailures++;
-      failures.push("gemini:primary: " + String(error?.message || error).slice(0, 240));
+  // Gemini 3.8 Flash is the primary conversational model. Keep the known-good
+  // 3.5 Flash-Lite API model as a same-provider compatibility/quota fallback.
+  // The key stays in the Worker secret; no browser code receives it.
+  if (env.GEMINI_API_KEY) {
+    const geminiModels = [
+      { key: "gemini:primary", model: env.MINA_GEMINI_MODEL || GEMINI_MODEL },
+      { key: "gemini:fallback", model: env.MINA_GEMINI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL }
+    ];
+    for (const provider of geminiModels) {
+      if (providerCoolingDown(provider.key)) continue;
+      attempted++;
+      try {
+        const result = await runGeminiModel(env, input, provider.model);
+        const failure = modelResultError(result);
+        if (failure) throw failure;
+        return { ...result, _minaProvider: provider.key, _minaModel: provider.model, _minaFallbacks: failures.map(item => item.slice(0, 260)) };
+      } catch (error) {
+        const quota = coolDownProvider(provider.key, error, 10 * 60 * 1000);
+        if (quota) quotaFailures++;
+        failures.push(provider.key + ": " + String(error?.message || error).slice(0, 240));
+      }
     }
   }
 
@@ -320,7 +330,7 @@ export default {
           timezone: "Asia/Tehran"
         }, 200, corsHeaders(origin));
       }
-      return json({ success: true, status: "ready", version: WORKER_VERSION, providers: { gemini: !!env.GEMINI_API_KEY, cloudflareAI: !!env.AI?.run, groq: !!env.GROQ_API_KEY }, primaryModel: GEMINI_MODEL, fallbackModels: [MODEL, FALLBACK_MODEL, QWEN_FALLBACK_MODEL, "groq/qwen3.8-27b"] });
+      return json({ success: true, status: "ready", version: WORKER_VERSION, providers: { gemini: !!env.GEMINI_API_KEY, cloudflareAI: !!env.AI?.run, groq: !!env.GROQ_API_KEY }, primaryModel: env.MINA_GEMINI_MODEL || GEMINI_MODEL, geminiFallbackModel: env.MINA_GEMINI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL, fallbackModels: [env.MINA_GEMINI_FALLBACK_MODEL || GEMINI_FALLBACK_MODEL, MODEL, FALLBACK_MODEL, QWEN_FALLBACK_MODEL, "groq/qwen3.8-27b"] });
     }
 
     if (!ALLOWED_ORIGINS.has(origin)) {
@@ -355,14 +365,14 @@ export default {
       }
 
       const rawBody = await request.text();
-      if (rawBody.length > 12000) {
+      if (rawBody.length > 20000) {
         return json({ success: false, error: "درخواست بیش از حد طولانی است." }, 413, headers);
       }
 
       const body = JSON.parse(rawBody);
       const rawMessage = typeof body.message === "string" ? body.message.trim() : "";
 
-      if (!rawMessage || rawMessage.length > 4000) {
+      if (!rawMessage || rawMessage.length > 16000) {
         return json({ success: false, error: "متن درخواست خالی یا بیش از حد طولانی است." }, 400, headers);
       }
       // The AI model, not keyword lists, classifies natural conversation and operations.
@@ -431,6 +441,7 @@ export default {
           { role: "user", content: message }
         ],
         max_tokens: routeMode ? 768 : understandMode ? 256 : 768,
+        thinking_level: routeMode ? "LOW" : understandMode ? "MINIMAL" : "MEDIUM",
         temperature: (understandMode || routeMode) ? 0.05 : 0.35,
         // Disable the model's private reasoning channel so the constrained JSON
         // command is returned in message.content instead of exhausting the token budget.
