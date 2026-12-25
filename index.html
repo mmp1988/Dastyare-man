@@ -9167,16 +9167,18 @@
     let nativeContentUpdateResult=null;
     let nativeApkUpdateResult=null;
     let nativeApkUpdateDetails={installed:null,latest:null};
+    let nativeUpdateCheckTimer=null;
     function finishNativeUpdateCheckIfReady(){
       if(nativeContentUpdateResult===null||nativeApkUpdateResult===null)return;
+      if(nativeUpdateCheckTimer){clearTimeout(nativeUpdateCheckTimer);nativeUpdateCheckTimer=null;}
       const button=document.querySelector('.header-actions button[title="بررسی و دریافت آخرین نسخه"]');
       if(button){button.disabled=false;button.textContent='🔄 بروزرسانی';}
       if(nativeContentUpdateResult==='error'||nativeApkUpdateResult==='error'){
-        showToast('بررسی نسخه کامل نشد؛ وضعیت به‌روز بودن قابل تأیید نیست.');
+        showToast('دریافت بروزرسانی کامل نشد؛ اینترنت را بررسی کن. اطلاعاتت محفوظ است.');
       }else if(nativeContentUpdateResult==='updated'){
-        // Silent update: no success toast.
+        showToast('محتوای جدید دریافت شد؛ برنامه در حال تازه‌سازی است. 🌸');
       }else{
-        // Silent update: no success toast.
+        showToast('برنامه به‌روز است؛ نسخه جدیدی برای دریافت وجود ندارد. 🌸');
       }
     }
     window.onNativeContentCheckResult=function(result){
@@ -9197,6 +9199,12 @@
         if(isAndroid){
           nativeContentUpdateResult=null;
           nativeApkUpdateResult=null;
+          if(nativeUpdateCheckTimer)clearTimeout(nativeUpdateCheckTimer);
+          nativeUpdateCheckTimer=setTimeout(()=>{
+            if(nativeContentUpdateResult===null)nativeContentUpdateResult='error';
+            if(nativeApkUpdateResult===null)nativeApkUpdateResult='error';
+            finishNativeUpdateCheckIfReady();
+          },25000);
           if(typeof window.AndroidApp.checkForUpdates==='function')window.AndroidApp.checkForUpdates();
           else{
             nativeContentUpdateResult='error';
