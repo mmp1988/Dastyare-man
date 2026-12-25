@@ -25,13 +25,13 @@ assert.equal(normalizeContext.normalizeName('مینا'), 'مینا',
 assert.equal(normalizeContext.normalizeName('فرداا'), 'فردا',
   'Command typo correction must continue to work');
 
+const renameSource = section('function minaHasExplicitExistingAppointmentReference(value)', 'function minaClassifyAppointmentIntent(value)');
 const intentSource = section('function minaClassifyAppointmentIntent(value)', 'function minaTryManageAppointment(raw)');
 const intentContext = {
   minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaNormalizeDigits: value => String(value || '')
 };
 vm.runInNewContext(renameSource + '\n' + intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
-const renameSource = section('function minaHasExplicitExistingAppointmentReference(value)', 'function minaClassifyAppointmentIntent(value)');
 const renameContext = {
   minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaNormalizeDigits: value => String(value || '')
