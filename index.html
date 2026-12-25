@@ -8693,8 +8693,10 @@
             : getTodayKey();
       }
       let datePhrase = '';
-      if (explicitDate) datePhrase = text.match(/[0-9]{1,2}\s*(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)/u)?.[0] || '';
-      else if (relativeDateMatch) datePhrase = relativeDateMatch[0];
+      if (explicitDate) {
+        datePhrase = text.match(/[0-9]{1,2}\s*(?:فروردین|اردیبهشت|خرداد|تیر|مرداد|شهریور|مهر|آبان|آذر|اذر|دی|بهمن|اسفند)(?:\s+14[0-9]{2})?/u)?.[0] ||
+          text.match(/14[0-9]{2}[\/\-.][0-9]{1,2}[\/\-.][0-9]{1,2}/u)?.[0] || '';
+      } else if (relativeDateMatch) datePhrase = relativeDateMatch[0];
       const dateBeforeAction = !moveVerb || !datePhrase || text.indexOf(datePhrase) < moveVerb.index;
       if (targetDate && dateBeforeAction && !terminalDestinationPhrase) {
         candidates = candidates.filter(a => a.dateKey === targetDate);
