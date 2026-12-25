@@ -89,7 +89,7 @@ const post = async (worker, env, body) => {
     const worker = await loadWorker("gemini-fallback");
     let cloudflareCalls = 0;
     global.fetch = async (url) => {
-      assert.ok(/gemini-3\\.8-flash|gemini-3\\.5-flash-lite/.test(String(url)));
+      assert.ok(/gemini-3\.8-flash|gemini-3\.5-flash-lite/.test(String(url)));
       return new Response(JSON.stringify({ error: { message: "temporary service unavailable" } }), { status: 503 });
     };
     const env = {
