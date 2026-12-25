@@ -19,7 +19,7 @@ const post = async (worker, env, body) => {
     const worker = await loadWorker("gemini-primary");
     let cloudflareCalls = 0;
     global.fetch = async (url, options) => {
-      assert.match(url, /models\/gemini-3\.5-flash-lite:generateContent$/);
+      assert.match(url, /models\/gemini-3\.8-flash:generateContent$/);
       assert.equal(options.headers["x-goog-api-key"], "gemini-test-key");
       const payload = JSON.parse(options.body);
       assert.ok(payload.systemInstruction?.parts?.[0]?.text);
@@ -39,7 +39,49 @@ const post = async (worker, env, body) => {
     assert.equal(result.status, 200);
     assert.equal(result.data.success, true);
     assert.equal(cloudflareCalls, 0);
-    assert.equal(result.data.provider?.provider, "gemini");
+    assert.equal(result.data.provider?.provider, "gemini:primary");
+  }
+
+  // If the newer Gemini model is not enabled for this AI Studio key, use the
+  // already-configured 3.5 Flash-Lite model before leaving Google AI Studio.
+  {
+    const worker = await loadWorker("gemini-lite-fallback");
+    const requestedModels = [];
+    global.fetch = async (url, options) => {
+      const model = String(url).match(/models\\/([^:]+):generateContent$/)?.[1];
+      requestedModels.push(model);
+      if (model === "gemini-3.8-flash") {
+        return new Response(JSON.stringify({ error: { message: "model not found or not enabled" } }), { status: 404 });
+      }
+      assert.equal(model, "gemini-3.5-flash-lite");
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: JSON.stringify({ command: "برای مشتری فردا ساعت ۱۷ نوبت ثبت کن" }) }] } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    const env = { GEMINI_API_KEY: "gemini-test-key" };
+    const result = await post(worker, env, { mode: "understand", message: "برای مشتری فردا ساعت ۱۷ نوبت ثبت کن" });
+    assert.equal(result.status, 200);
+    assert.equal(result.data.success, true);
+    assert.deepEqual(requestedModels, ["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+    assert.equal(result.data.provider?.provider, "gemini:fallback");
+  }
+
+  // Conversation context from the app can be longer than a single user sentence.
+  // The Worker must accept the full redacted context instead of rejecting it at 4,000 chars.
+  {
+    const worker = await loadWorker("long-context");
+    const longContext = "زمینه مکالمه و اطلاعات مرتبط سالن. ".repeat(260);
+    global.fetch = async (url, options) => {
+      const payload = JSON.parse(options.body);
+      assert.equal(payload.contents[0].parts[0].text, longContext);
+      return new Response(JSON.stringify({
+        candidates: [{ content: { parts: [{ text: "پاسخ زمینه‌محور" }] } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    };
+    const result = await post(worker, { GEMINI_API_KEY: "gemini-test-key" }, { message: longContext });
+    assert.equal(result.status, 200);
+    assert.equal(result.data.success, true);
+    assert.equal(result.data.reply, "پاسخ زمینه‌محور");
   }
 
   // A temporary Gemini outage should fall through to the existing Cloudflare backup.
