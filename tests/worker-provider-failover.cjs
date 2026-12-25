@@ -48,7 +48,7 @@ const post = async (worker, env, body) => {
     const worker = await loadWorker("gemini-lite-fallback");
     const requestedModels = [];
     global.fetch = async (url, options) => {
-      const model = String(url).match(/models\\/([^:]+):generateContent$/)?.[1];
+      const model = String(url).match(/models\/([^:]+):generateContent$/)?.[1];
       requestedModels.push(model);
       if (model === "gemini-3.8-flash") {
         return new Response(JSON.stringify({ error: { message: "model not found or not enabled" } }), { status: 404 });
@@ -88,7 +88,10 @@ const post = async (worker, env, body) => {
   {
     const worker = await loadWorker("gemini-fallback");
     let cloudflareCalls = 0;
-    global.fetch = async () => new Response(JSON.stringify({ error: { message: "temporary service unavailable" } }), { status: 503 });
+    global.fetch = async (url) => {
+      assert.match(String(url), /models\\/(?:gemini-3\\.8-flash|gemini-3\\.5-flash-lite):generateContent$/);
+      return new Response(JSON.stringify({ error: { message: "temporary service unavailable" } }), { status: 503 });
+    };
     const env = {
       GEMINI_API_KEY: "gemini-test-key",
       AI: {
