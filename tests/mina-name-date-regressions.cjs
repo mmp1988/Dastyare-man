@@ -182,5 +182,13 @@ assert.ok(source.includes('const fullNameMatches = explicitExistingRenameTarget 
   'Existing customer history must not hijack the explicitly referenced unnamed appointment');
 assert.ok(source.includes('if (explicitExistingRenameTarget && (!targetDate || !targetTime)) {'),
   'An explicit rename must fail closed instead of selecting an unrelated single old appointment when date/time parsing fails');
+assert.ok(source.includes("return 'updated';") && source.includes("return 'latest';"),
+  'Manual web update must report whether a new content bundle was installed or the app is already current');
+assert.ok(source.includes("navigator.serviceWorker.addEventListener('controllerchange', done, { once: true });"),
+  'Manual web update must wait for the service worker to take control before reporting success');
+assert.ok(source.includes('nativeUpdateFallbackTimer=setTimeout'),
+  'Android content update button must recover if the native bridge never calls back');
+assert.ok(source.includes('AndroidApp.checkForUpdates()'),
+  'Android manual update must invoke the native web-content updater without requiring an APK install');
 assert.ok(source.includes('(!isMove || explicitExistingRenameTarget)'),
   'The original appointment time must still filter candidates when rename language also contains «تغییر بده»');
