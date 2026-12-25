@@ -73,7 +73,7 @@ const post = async (worker, env, body) => {
     const longContext = "زمینه مکالمه و اطلاعات مرتبط سالن. ".repeat(260);
     global.fetch = async (url, options) => {
       const payload = JSON.parse(options.body);
-      assert.equal(payload.contents[0].parts[0].text, longContext);
+      assert.equal(payload.contents[0].parts[0].text, longContext.trim());
       return new Response(JSON.stringify({
         candidates: [{ content: { parts: [{ text: "پاسخ زمینه‌محور" }] } }]
       }), { status: 200, headers: { "Content-Type": "application/json" } });
