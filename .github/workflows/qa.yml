@@ -131,7 +131,7 @@ jobs:
             console.log('Provider fallback diagnostics:', JSON.stringify(data.provider?.fallbacks || []));
             console.log('AI response fields:', JSON.stringify({command:data.command, reply:data.reply, route:data.route}));
             assert.ok(typeof data.provider?.provider === 'string' && data.provider.provider.length > 0, 'Live request must identify the provider that handled it');
-            if (data.provider.provider !== 'gemini') {
+            if (!String(data.provider.provider).startsWith('gemini')) {
               assert.ok((data.provider.fallbacks || []).length > 0, 'A non-Gemini provider must include fallback diagnostics');
               console.log('Gemini was temporarily unavailable; verified that configured fallback served the live request.');
             }
