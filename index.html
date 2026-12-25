@@ -2961,12 +2961,12 @@
             (phone?'<div style="font-size:.7rem;color:var(--text-secondary);direction:ltr;">'+escapeClientText(toPersianDigits(phone))+'</div>':'')+'</td>'+
           '<td>'+ (isFollowupAppointment(appt) ? '<span style="display:inline-block;margin-left:5px;padding:2px 6px;border-radius:6px;background:rgba(217,119,6,.13);color:#d97706;font-size:.68rem;font-weight:800;">🔁 نوبت بعدی</span>' : '<span style="display:inline-block;margin-left:5px;padding:2px 6px;border-radius:6px;background:rgba(59,130,246,.10);color:#3b82f6;font-size:.68rem;font-weight:800;">📅 نوبت اصلی</span>') + escapeClientText(appt.service||'—')+(appt.notes?'<div style="font-size:.72rem;color:var(--text-secondary);white-space:pre-wrap;margin-top:4px;">'+escapeClientText(appt.notes)+'</div>':'')+'</td>'+
           '<td style="font-size:.73rem;">🔔 '+alarmLabel+'</td>'+
-          '<td><span class="status-pill '+status[1]+'" onclick="cycleStatus(\''+appt.id+'\')">'+status[0]+'</span></td>'+
+          '<td><span class="status-pill '+status[1]+'" onclick="event.stopPropagation();cycleStatus(\''+appt.id+'\')">'+status[0]+'</span></td>'+
           '<td><div class="action-row">'+
             (phone?'<a class="mini-btn call" href="tel:'+phone+'">📞</a>':'')+
             '<button class="mini-btn wa" data-appointment-id="'+appt.id+'" onclick="event.stopPropagation();openCustomerMessageForAppointment(this.dataset.appointmentId)">💬 پیام</button>'+
-            '<button class="mini-btn" title="ویرایش نوبت" aria-label="ویرایش نوبت" onclick="openApptModal(\''+appt.id+'\')">✏️</button>'+
-            '<button class="mini-btn del" title="حذف نوبت" aria-label="حذف نوبت" onclick="deleteAppointment(\''+appt.id+'\')">🗑️</button>'+
+            '<button class="mini-btn" title="ویرایش نوبت" aria-label="ویرایش نوبت" onclick="event.stopPropagation();openApptModal(\''+appt.id+'\')">✏️</button>'+
+            '<button class="mini-btn del" title="حذف نوبت" aria-label="حذف نوبت" onclick="event.stopPropagation();deleteAppointment(\''+appt.id+'\')">🗑️</button>'+
           '</div></td></tr>';
       }).join('');
     }
