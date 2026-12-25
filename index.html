@@ -7261,18 +7261,6 @@
           cloudOperationBlocked = true;
         }
       }
-      // Deterministic appointment mutations run locally before the cloud router.
-      // This keeps delete/cancel/edit/move available even when the AI server is slow,
-      // offline or fails to classify a clear Persian command. Ambiguous targets are
-      // still rejected by minaTryManageAppointment and never mutate arbitrary records.
-      if (!reply && !personalReminderHandled && !cloudOperationBlocked) {
-        const appointmentIntent = minaClassifyAppointmentIntent(message);
-        if (appointmentIntent.isDelete || appointmentIntent.isCancel || appointmentIntent.isMove || appointmentIntent.isDone || appointmentIntent.isRename) {
-          const hasAppointmentContext = /(?:نوبت|رزرو|وقت|مراجعه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه|شنبه|امروز|فردا|پس\s*فردا)/u.test(minaNormalizePersianTypos(message)) || !!minaLastReferencedAppointmentId;
-          if (hasAppointmentContext) reply = minaTryManageAppointment(message) || '';
-        }
-      }
-
       if (!reply && navigator.onLine) {
         const recent = minaBuildRecentConversationContext(5200) || ('کاربر: ' + message);
         const customerMemory = minaBuildCustomerMemoryContext(message);
