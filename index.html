@@ -2205,6 +2205,24 @@
     </div>
   </div>
 
+  <!-- Appointment details: one-tap view and actions from the selected calendar day -->
+  <div class="modal-backdrop" id="appointmentDetailsModal" onclick="if(event.target===this)closeModal('appointmentDetailsModal')">
+    <div class="modal-box" style="max-width:520px;">
+      <div class="modal-head">
+        <div class="modal-title">📋 جزئیات نوبت</div>
+        <button class="icon-btn" type="button" aria-label="بستن" onclick="closeModal('appointmentDetailsModal')">✕</button>
+      </div>
+      <div id="appointmentDetailsContent" aria-live="polite"></div>
+      <div class="action-row" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px;">
+        <button type="button" class="btn-primary" onclick="editAppointmentFromDetails()">✏️ ویرایش نوبت</button>
+        <button type="button" class="btn-secondary" onclick="cycleAppointmentFromDetails()">🔄 تغییر وضعیت</button>
+        <button type="button" class="btn-secondary" onclick="cancelAppointmentFromDetails()">🚫 لغو نوبت</button>
+        <button type="button" class="btn-secondary" style="color:var(--danger);border-color:var(--danger);" onclick="deleteAppointmentFromDetails()">🗑️ حذف نوبت</button>
+      </div>
+      <button type="button" class="btn-secondary" style="width:100%;margin-top:8px;" onclick="closeModal('appointmentDetailsModal')">بستن</button>
+    </div>
+  </div>
+
   <!-- ==================== MODAL 2: NOTEBOOK ==================== -->
   <div class="modal-backdrop" id="noteModal">
     <div class="modal-box">
@@ -2928,7 +2946,7 @@
       var summary = document.getElementById('selectedDaySummary');
       if (summary) summary.textContent = toPersianDigits(list.filter(function(a){return a.status !== 'canceled';}).length) + ' نوبت ثبت‌شده';
       if (!list.length) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-secondary);">برای این تاریخ هنوز نوبتی ثبت نشده؛ از فهرست‌های پایین می‌تونی نوبت‌های اصلی یا نوبت‌های بعدی رو ببینی. 🌷</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:20px;color:var(--text-secondary);"><div style="margin-bottom:10px;">برای '+escapeClientText(formatJalaliFull(selectedDateKey))+' هنوز نوبتی ثبت نشده است. 🌷</div><button type="button" class="btn-primary" onclick="openApptModal()">➕ ثبت نوبت برای همین روز</button></td></tr>';
         return;
       }
       tbody.innerHTML = list.map(function(appt){
@@ -2936,7 +2954,7 @@
         var status = statusMap[appt.status || 'pending'];
         var alarmLabel = appt.alarm === 'none' ? 'خاموش' : (Number(appt.alarm) === 0 ? 'سرِ ساعت' : toPersianDigits(appt.alarm) + ' دقیقه قبل');
         var phone = String(appt.phone||'').replace(/[^0-9]/g,'');
-        return '<tr>'+
+        return '<tr class="appointment-detail-row" role="button" tabindex="0" aria-label="مشاهده جزئیات نوبت '+escapeClientText(appt.clientName||'مشتری')+'" style="cursor:pointer;" onclick="openAppointmentDetails(\''+appt.id+'\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openAppointmentDetails(\''+appt.id+'\')}">'+
           '<td style="font-weight:800;color:var(--accent);direction:ltr;">'+toPersianDigits(appt.time||'')+'</td>'+
           '<td style="font-weight:700;">'+escapeClientText(appt.clientName||'—')+
             (minaIsAssistantAppointment(appt)?'<div style="display:inline-flex;margin:3px 4px;padding:2px 7px;border-radius:999px;background:rgba(56,189,248,.13);color:#38bdf8;font-size:.65rem;font-weight:800;">M ثبت با مینا</div>':'')+
@@ -2946,7 +2964,7 @@
           '<td><span class="status-pill '+status[1]+'" onclick="cycleStatus(\''+appt.id+'\')">'+status[0]+'</span></td>'+
           '<td><div class="action-row">'+
             (phone?'<a class="mini-btn call" href="tel:'+phone+'">📞</a>':'')+
-            '<button class="mini-btn wa" data-appointment-id="'+appt.id+'" onclick="openCustomerMessageForAppointment(this.dataset.appointmentId)">💬 پیام</button>'+
+            '<button class="mini-btn wa" data-appointment-id="'+appt.id+'" onclick="event.stopPropagation();openCustomerMessageForAppointment(this.dataset.appointmentId)">💬 پیام</button>'+
             '<button class="mini-btn" title="ویرایش نوبت" aria-label="ویرایش نوبت" onclick="openApptModal(\''+appt.id+'\')">✏️</button>'+
             '<button class="mini-btn del" title="حذف نوبت" aria-label="حذف نوبت" onclick="deleteAppointment(\''+appt.id+'\')">🗑️</button>'+
           '</div></td></tr>';
@@ -2990,6 +3008,62 @@
       a.download = `nobat-${appt.clientName}.png`;
       a.click();
       showToast('کارت گرافیکی نوبت دانلود شد 🖼️');
+    }
+
+    let activeAppointmentDetailsId = '';
+    function openAppointmentDetails(id) {
+      const a = appData.appointments.find(item => item.id === id);
+      if (!a) { showToast('این نوبت دیگر در برنامه وجود ندارد.'); return; }
+      activeAppointmentDetailsId = id;
+      const statusLabels = {pending:'در انتظار',done:'انجام شد',canceled:'لغو شد'};
+      const alarm = a.alarm === 'none' ? 'بدون هشدار' : Number(a.alarm) === 0 ? 'سر ساعت نوبت' : (Number(a.alarm) > 0 ? toPersianDigits(a.alarm)+' دقیقه قبل' : 'تنظیم نشده');
+      const rows = [
+        ['مشتری',a.clientName || 'نام ثبت نشده'],
+        ['تاریخ',formatJalaliFull(a.dateKey)],
+        ['ساعت',toPersianDigits(a.time || '—')],
+        ['خدمت',a.service || 'ثبت نشده'],
+        ['شماره تماس',a.phone || 'ثبت نشده'],
+        ['نوع نوبت',isFollowupAppointment(a) ? 'نوبت بعدی' : 'نوبت اصلی'],
+        ['وضعیت',statusLabels[a.status || 'pending'] || 'در انتظار'],
+        ['یادآوری',alarm],
+        ['توضیحات',a.notes || 'توضیحی ثبت نشده']
+      ];
+      document.getElementById('appointmentDetailsContent').innerHTML =
+        '<div style="display:grid;gap:8px;">'+rows.map(([label,value]) =>
+          '<div style="display:grid;grid-template-columns:105px minmax(0,1fr);gap:8px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--bg-input);"><strong style="color:var(--accent);">'+escapeClientText(label)+'</strong><span style="white-space:pre-wrap;overflow-wrap:anywhere;">'+escapeClientText(value)+'</span></div>'
+        ).join('')+'</div>';
+      document.getElementById('appointmentDetailsModal').classList.add('open');
+    }
+    function editAppointmentFromDetails() {
+      const id = activeAppointmentDetailsId;
+      if (!id || !appData.appointments.some(a=>a.id===id)) return;
+      closeModal('appointmentDetailsModal');
+      openApptModal(id);
+    }
+    function cycleAppointmentFromDetails() {
+      const id = activeAppointmentDetailsId;
+      if (!id) return;
+      cycleStatus(id);
+      if (appData.appointments.some(a=>a.id===id)) openAppointmentDetails(id);
+      else closeModal('appointmentDetailsModal');
+    }
+    function cancelAppointmentFromDetails() {
+      const a = appData.appointments.find(item=>item.id===activeAppointmentDetailsId);
+      if (!a) return;
+      if (a.status === 'canceled') { showToast('این نوبت قبلاً لغو شده است.'); return; }
+      if (!confirm('این نوبت لغو شود؟ سابقه آن در تاریخچه مشتری باقی می‌ماند.')) return;
+      a.status = 'canceled';
+      cancelAutomaticRepairReminder(a.id);
+      saveData(); renderCalendar(); renderDaySchedule(); renderPersonalReminders(); updateDashboardStats();
+      if (typeof renderAppointmentsHub === 'function') renderAppointmentsHub();
+      openAppointmentDetails(a.id);
+      showToast('نوبت لغو شد و سابقه آن حفظ شد.');
+    }
+    function deleteAppointmentFromDetails() {
+      const id = activeAppointmentDetailsId;
+      if (!id) return;
+      closeModal('appointmentDetailsModal');
+      deleteAppointment(id);
     }
 
     function cycleStatus(id) {
