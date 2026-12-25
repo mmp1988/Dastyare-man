@@ -6539,7 +6539,7 @@
           .replace(/\s+(?:نوبت|رزرو|وقت|ثبت|بده|بگیر|کن|بذار|بزار)$/u, '')
           .replace(/^[،,:؛.!؟\s]+|[،,:؛.!؟\s]+$/gu, '').trim();
         let clientName = clientCandidates.length ? minaResolveLearnedClientName(cleanClientName(clientCandidates[clientCandidates.length - 1])) : '';
-        const explicitClientName = q.match(/(?:به\s*)?(?:اسم|نام)\s+([آ-یءئؤإأ‌\-]{2,40})(?=\s+(?:یه|یک|تو|در|داخل|قسمت|بخش|پرونده|برای|نوبت|رزرو|وقت|ثبت|ذخیره|بذار|بزار|اضافه|کن|بده|انجام)|$)/u);
+        const explicitClientName = original.match(/(?:به\s*)?(?:اسم|نام)\s+([\p{L}\u200c-]{2,40})(?=\s|$)/u) || q.match(/(?:به\s*)?(?:اسم|نام)\s+([\p{L}\u200c-]{2,40})(?=\s|$)/u);
         if (explicitClientName) clientName = minaResolveLearnedClientName(cleanClientName(explicitClientName[1]));
         clientName = cleanClientName(clientName);
         // If the customer is mentioned without "برای"، match an exact saved client name.
@@ -8604,8 +8604,8 @@
         pronounAppointmentFollowup || pronounAppointmentMutationFollowup;
       if (!hasAppointmentWord && !contextualFollowup) return null;
 
-      const isDelete = /(?:حذف|پاک(?:\s*کردن|\s*کن|ش\s*کن)?|بردار|از\s*تقویم\s*پاک|کلاً\s*حذف|دیگه\s*نگه\s*ندار|از\s*برنامه\s*درش\s*بیار)/u.test(text);
-      const isCancel = !isDelete && /(?:لغو(?:ش|\s*کردن|\s*کن)?|کنسل(?:\s*کردن|\s*کن|ش)?|بی\s*خیال\s*نوبت|منتفی|دیگه\s*نمیاد)/u.test(text);
+      const isDelete = /(?:حذف|پاک(?:\s*کردن|\s*کن|ش\s*کن)?|بردار(?:ش)?|از\s*تقویم\s*پاک|کلاً\s*حذف|دیگه\s*نگه\s*ندار|از\s*برنامه\s*درش\s*بیار|از\s*لیست\s*درش\s*بیار|نمی\s*خوامش)/u.test(text);
+      const isCancel = !isDelete && /(?:لغو(?:ش|\s*کردن|\s*کن)?|کنسل(?:\s*کردن|\s*کن|ش)?|بی\s*خیال\s*نوبت|منتفی|دیگه\s*نمیاد|نمی\s*تونه\s*بیاد|نمیاد\s*دیگه|انصراف|صرف\s*نظر)/u.test(text);
       const isDone = /(?:انجام\s*شد|تموم\s*شد|تمام\s*شد|انجامش\s*دادم|مراجعه\s*کرد|کارش\s*انجام)/u.test(text);
       // Recognize standalone clock expressions such as «۶ عصر» / «سه بعدازظهر»
       // as an explicit new time, not as another request for clarification.
