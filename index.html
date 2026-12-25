@@ -9097,22 +9097,23 @@
     function renderSmartDashboard() {
       const root=document.getElementById('smartDashboard'); if(!root)return;
       const today=getTodayKey(), now=getIranNow(), nowMin=now.getHours()*60+now.getMinutes();
-      const valid=(appData.appointments||[]).filter(a=>a&&a.status!=='canceled');
+      const valid=(appData.appointments||[]).filter(a=>a&&a.status!=='canceled'&&a.status!=='done');
       const todays=valid.filter(a=>a.dateKey===today).sort((a,b)=>String(a.time||'99:99').localeCompare(String(b.time||'99:99')));
       const pending=todays.filter(a=>(a.status||'pending')==='pending');
-      const done=todays.filter(a=>a.status==='done');
-      const uniqueClients=new Set(todays.map(a=>String(a.phone||a.clientName||'').trim().toLocaleLowerCase()).filter(Boolean)).size;
       const futureLimit=addDaysToJalaliKey(today,7);
       const upcoming=valid.filter(a=>String(a.dateKey||'')>today&&String(a.dateKey||'')<=futureLimit).sort((a,b)=>(String(a.dateKey||'')+(a.time||'')).localeCompare(String(b.dateKey||'')+(b.time||'')));
       const nextToday=pending.find(a=>{const m=String(a.time||'').match(/^(\d{1,2}):(\d{2})$/);return m&&Number(m[1])*60+Number(m[2])>=nowMin;});
       const date=document.getElementById('smartDashDate');
       if(date)date.textContent=formatJalaliFull(today);
       const list=document.getElementById('smartUpcomingList');if(!list)return;
+      const renderQuickRow=(a,label)=>'<div class="home-next-appointment"><span>'+label+'</span><strong>'+escapeClientText(a.clientName||'مشتری')+' • '+toPersianDigits(a.time||'')+'</strong><small>'+escapeClientText(a.service||'خدمت ثبت نشده')+'</small><div class="action-row" style="margin-top:7px;"><button type="button" class="mini-btn" data-smart-edit="'+escapeClientText(a.id)+'">✏️ ویرایش</button><button type="button" class="mini-btn del" data-smart-delete="'+escapeClientText(a.id)+'">🗑️ حذف</button></div></div>';
       const rows=[];
-      if(nextToday)rows.push('<div class="home-next-appointment"><span>⏭️ نزدیک‌ترین نوبت امروز</span><strong>'+escapeClientText(nextToday.clientName||'مشتری')+' • '+toPersianDigits(nextToday.time||'')+'</strong><small>'+escapeClientText(nextToday.service||'خدمت ثبت نشده')+'</small></div>');
-      if(upcoming.length)rows.push(...upcoming.slice(0,4).map(a=>'<div class="home-next-appointment"><span>🗓️ '+formatJalaliFull(a.dateKey)+' • '+toPersianDigits(a.time||'')+'</span><strong>'+escapeClientText(a.clientName||'مشتری')+'</strong><small>'+escapeClientText(a.service||'خدمت ثبت نشده')+(isFollowupAppointment(a)?' • نوبت بعدی':' • نوبت اصلی')+'</small></div>'));
-      if(!rows.length)rows.push('<div style="font-size:.78rem;color:var(--text-secondary);padding:8px;">'+(pending.length?'نوبت باقی‌مانده‌ای برای امروز ندارید.':'امروز نوبتی در انتظار نیست و در ۷ روز آینده هم نوبتی ثبت نشده است.')+'</div>');
+      if(nextToday)rows.push(renderQuickRow(nextToday,'⏭️ نزدیک‌ترین نوبت امروز'));
+      if(upcoming.length)rows.push(...upcoming.slice(0,4).map(a=>renderQuickRow(a,'🗓️ '+formatJalaliFull(a.dateKey)+' • '+(isFollowupAppointment(a)?'نوبت بعدی':'نوبت اصلی'))));
+      if(!rows.length)rows.push('<div style="font-size:.78rem;color:var(--text-secondary);padding:8px;">امروز نوبت در انتظار ندارید و در ۷ روز آینده هم نوبت فعالی ثبت نشده است.</div>');
       list.innerHTML=rows.join('');
+      list.querySelectorAll('[data-smart-edit]').forEach(btn=>btn.addEventListener('click',()=>openApptModal(btn.dataset.smartEdit)));
+      list.querySelectorAll('[data-smart-delete]').forEach(btn=>btn.addEventListener('click',()=>deleteAppointment(btn.dataset.smartDelete)));
     }
     async function enableAppointmentNotifications() {
       if(!('Notification' in window)){showToast('اعلان مرورگر در این محیط پشتیبانی نمی‌شود.');return;}
