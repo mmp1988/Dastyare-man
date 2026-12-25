@@ -8626,8 +8626,10 @@
         (/(?:ساعتش|تاریخش|روزش|خدمتش|همون ساعت|همان ساعت|اون ساعت|این ساعت)/u.test(text) && /(?:\d{1,2}\s*[:٫.]\s*\d{1,2}|\d{1,2}\s+و\s+\d{1,2}\s*دقیقه|ساعت|دقیقه|فردا|پس\s*فردا|امروز|شنبه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه)/u.test(text)) ||
         (!!minaLastReferencedAppointmentId && hasClockLikeValue && !/(?:برای|ثبت|رزرو|بده|بگیر|خدمت|کاشت|لیفت|مژه|ابرو|ناخن|مو|فیشیال|شینیون|کراتین)/u.test(text))
       )) || (/(?:نوبتشو|نوبت\s*ش\s*رو|نوبتش\s*رو|نوبت\s*رو)/u.test(text) && hasClockLikeValue) ||
-        pronounAppointmentFollowup || pronounAppointmentMutationFollowup || hasNamedCustomerMutation;
-      if (!hasAppointmentWord && !contextualFollowup) return null;
+        pronounAppointmentFollowup || pronounAppointmentMutationFollowup;
+      // A named customer's explicit mutation is its own target, not a vague
+      // conversational follow-up; never let a stale last-appointment pointer hijack it.
+      if (!hasAppointmentWord && !contextualFollowup && !hasNamedCustomerMutation) return null;
 
       const { isDelete, isCancel, isDone, isRename } = intent;
       // Recognize standalone clock expressions such as «۶ عصر» / «سه بعدازظهر»
