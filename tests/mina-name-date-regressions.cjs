@@ -31,6 +31,20 @@ const intentContext = {
   minaNormalizeDigits: value => String(value || '')
 };
 vm.runInNewContext(intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
+const renameSource = section('function minaHasExplicitExistingAppointmentReference(value)', 'function minaClassifyAppointmentIntent(value)');
+const renameContext = {
+  minaCleanText: value => String(value || '').replace(/[\\s\\u200c]+/g, ' ').trim(),
+  minaNormalizeDigits: value => String(value || '')
+};
+vm.runInNewContext(renameSource + '\\nthis.hasExisting = minaHasExplicitExistingAppointmentReference; this.isRename = minaIsExplicitAppointmentRename;', renameContext);
+const spouseConversation = 'این نوبتی که برای یکشنبه ۶ دی ساعت ۳ ثبت کردی به نام مژده نژاد محرمی ثبت کن';
+assert.equal(renameContext.hasExisting(spouseConversation), true,
+  'The spouse conversation must explicitly reference an already-created appointment');
+assert.equal(renameContext.isRename(spouseConversation), true,
+  'A name correction ending in «ثبت کن» must be recognized as rename, not a new booking');
+assert.equal(renameContext.isRename('نوبت به اسم آسیه برای فردا ساعت ۱۷ ثبت کن'), false,
+  'A normal new booking must not be classified as a rename');
+
 const intentCases = [
   ['مژده رو از تقویم بردار', 'isDelete'],
   ['نوبت مژده رو حذف کن', 'isDelete'],
@@ -138,3 +152,8 @@ assert.match(source, /const pronounAppointmentMutationFollowup = !hasAppointment
 assert.match(source, /لغو(?:ش)?/,
   'The «لغوش کن» cancellation form must be recognized');
 console.log('Mina exact-name and relative-date regression tests: PASS');
+
+assert.match(source, /const explicitExistingRenameTarget = isRename && minaHasExplicitExistingAppointmentReference\\(text\\)/,
+  'An explicitly referenced existing appointment must resolve by its date/time, not the new customer name');
+assert.match(source, /const fullNameMatches = explicitExistingRenameTarget \\? \\[\\] : selectable\\.filter/,
+  'Existing customer history must not hijack the explicitly referenced unnamed appointment');
