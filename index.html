@@ -8749,7 +8749,13 @@
       const targetTime = minaParseReminderClock(expanded);
       const timePhrase = targetTime ? String(targetTime) : '';
       const timeBeforeAction = !moveVerb || !timePhrase || expanded.indexOf(timePhrase) < moveVerb.index;
-      if (targetTime && timeBeforeAction && !isMove) {
+      // An explicit rename of an already-created appointment must be anchored by
+      // its original date AND time. Never fall back to the only unrelated old record
+      // if either part of the spoken reference could not be parsed.
+      if (explicitExistingRenameTarget && (!targetDate || !targetTime)) {
+        return 'عزیزم برای اینکه نوبت اشتباهی تغییر نکنه، تاریخ و ساعت همان نوبت قبلی رو هم بگو؛ فعلاً هیچ نوبتی تغییر نکرده 💗';
+      }
+      if (targetTime && timeBeforeAction && (!isMove || explicitExistingRenameTarget)) {
         const normalizedTargetTime = normalizeAppointmentSlotTime(targetTime);
         candidates = candidates.filter(a => normalizeAppointmentSlotTime(a.time) === normalizedTargetTime);
         if (!candidates.length) return 'برای این مشتری در ساعت ' + targetTime + ' نوبتی پیدا نکردم؛ هیچ تغییری انجام ندادم 💗';
