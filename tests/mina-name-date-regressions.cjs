@@ -153,7 +153,7 @@ assert.match(source, /لغو(?:ش)?/,
   'The «لغوش کن» cancellation form must be recognized');
 console.log('Mina exact-name and relative-date regression tests: PASS');
 
-assert.match(source, /const explicitExistingRenameTarget = isRename && minaHasExplicitExistingAppointmentReference\\(text\\)/,
+assert.ok(source.includes('const explicitExistingRenameTarget = isRename && minaHasExplicitExistingAppointmentReference(text);'),
   'An explicitly referenced existing appointment must resolve by its date/time, not the new customer name');
-assert.match(source, /const fullNameMatches = explicitExistingRenameTarget \\? \\[\\] : selectable\\.filter/,
+assert.ok(source.includes('const fullNameMatches = explicitExistingRenameTarget ? [] : selectable.filter(a => {'),
   'Existing customer history must not hijack the explicitly referenced unnamed appointment');
