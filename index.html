@@ -5532,13 +5532,16 @@
         const status=a.status==='done'?'انجام شد':'در انتظار مراجعه';
         const phone=String(a.phone||'').replace(/[^0-9]/g,'');
         const alarm=a.alarm==='none'?'بدون هشدار':Number(a.alarm)===0?'سر ساعت':Number(a.alarm)>0?toPersianDigits(a.alarm)+' دقیقه قبل':'—';
-        return dateHeading+'<article class="home-appt-row"><div class="home-appt-time">'+toPersianDigits(a.time||'—')+'</div><div class="home-appt-main"><strong>'+escapeClientText(a.clientName||'مشتری')+'</strong><small>'+escapeClientText(a.service||'نوع خدمت ثبت نشده')+(phone?' • '+escapeClientText(toPersianDigits(phone)):'')+'</small><div class="home-appt-tags"><span class="home-appt-tag">'+type+'</span><span class="home-appt-tag">'+status+'</span><span class="home-appt-tag">🔔 '+alarm+'</span></div></div><div class="home-appt-actions"><button type="button" class="mini-btn" data-home-edit="'+escapeClientText(a.id)+'">✏️ ویرایش</button><button type="button" class="mini-btn" data-home-open="'+escapeClientText(a.dateKey)+'">تقویم</button></div></article>';
+        return dateHeading+'<article class="home-appt-row"><div class="home-appt-time">'+toPersianDigits(a.time||'—')+'</div><div class="home-appt-main"><strong>'+escapeClientText(a.clientName||'مشتری')+'</strong><small>'+escapeClientText(a.service||'نوع خدمت ثبت نشده')+(phone?' • '+escapeClientText(toPersianDigits(phone)):'')+'</small><div class="home-appt-tags"><span class="home-appt-tag">'+type+'</span><span class="home-appt-tag">'+status+'</span><span class="home-appt-tag">🔔 '+alarm+'</span></div></div><div class="home-appt-actions"><button type="button" class="mini-btn" data-home-edit="'+escapeClientText(a.id)+'">✏️ ویرایش</button><button type="button" class="mini-btn del" data-home-delete="'+escapeClientText(a.id)+'" aria-label="حذف نوبت">🗑️ حذف</button><button type="button" class="mini-btn" data-home-open="'+escapeClientText(a.dateKey)+'">تقویم</button></div></article>';
       }).join('');
       root.querySelectorAll('[data-home-edit]').forEach(btn=>btn.addEventListener('click',()=>{
         const appt=appData.appointments.find(a=>a.id===btn.dataset.homeEdit);
         if(!appt)return;
         selectedDateKey=appt.dateKey;viewYear=Number(appt.dateKey.slice(0,4));viewMonth=Number(appt.dateKey.slice(5,7));
         renderCalendar();renderDaySchedule();closeHomeAppointmentList();openApptModal(appt.id);
+      }));
+      root.querySelectorAll('[data-home-delete]').forEach(btn=>btn.addEventListener('click',()=>{
+        deleteAppointment(btn.dataset.homeDelete);
       }));
       root.querySelectorAll('[data-home-open]').forEach(btn=>btn.addEventListener('click',()=>{
         const key=btn.dataset.homeOpen;selectedDateKey=key;viewYear=Number(key.slice(0,4));viewMonth=Number(key.slice(5,7));
@@ -7258,6 +7261,18 @@
           cloudOperationBlocked = true;
         }
       }
+      // Deterministic appointment mutations run locally before the cloud router.
+      // This keeps delete/cancel/edit/move available even when the AI server is slow,
+      // offline or fails to classify a clear Persian command. Ambiguous targets are
+      // still rejected by minaTryManageAppointment and never mutate arbitrary records.
+      if (!reply && !personalReminderHandled && !cloudOperationBlocked) {
+        const appointmentIntent = minaClassifyAppointmentIntent(message);
+        if (appointmentIntent.isDelete || appointmentIntent.isCancel || appointmentIntent.isMove || appointmentIntent.isDone || appointmentIntent.isRename) {
+          const hasAppointmentContext = /(?:نوبت|رزرو|وقت|مراجعه|یکشنبه|دوشنبه|سه.?شنبه|چهارشنبه|پنجشنبه|جمعه|شنبه|امروز|فردا|پس\s*فردا)/u.test(minaNormalizePersianTypos(message)) || !!minaLastReferencedAppointmentId;
+          if (hasAppointmentContext) reply = minaTryManageAppointment(message) || '';
+        }
+      }
+
       if (!reply && navigator.onLine) {
         const recent = minaBuildRecentConversationContext(5200) || ('کاربر: ' + message);
         const customerMemory = minaBuildCustomerMemoryContext(message);
