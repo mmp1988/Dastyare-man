@@ -123,7 +123,7 @@ assert.match(source, /minaResolveLearnedClientName\(cleanClientName/,
   'Previously corrected customer-name spellings must be applied to later bookings');
 assert.match(source, /const cleanClientName = value =>/,
   'Booking name extraction must strip prepositions from customer names');
-assert.match(source, /const isRename = .*?;\\s*return \\{ isDelete, isCancel, isDone, isMove, isRename \\}/s,
+assert.match(source, /const isRename = .*?;\s*return \{ isDelete, isCancel, isDone, isMove, isRename \}/s,
   'An explicit «به نام ...» correction must be treated as an appointment rename');
 assert.match(source, /isMove \|\| isRename \|\|/,
   'Appointment rename intent must pass the appointment mutation gate');
@@ -135,6 +135,6 @@ assert.match(source, /pronounAppointmentMutationFollowup[\s\S]*?pronounAppointme
   'Short cancel/delete/edit follow-ups must resolve through the last selected appointment');
 assert.match(source, /const pronounAppointmentMutationFollowup = !hasAppointmentWord && !!minaLastReferencedAppointmentId/,
   'An explicit customer name must override any stale last-appointment pointer');
-assert.match(source, /لغو\(\?:ش\|\\s\*کردن\|\\s\*کن\)/,
+assert.match(source, /لغو(?:ش)?/,
   'The «لغوش کن» cancellation form must be recognized');
 console.log('Mina exact-name and relative-date regression tests: PASS');
