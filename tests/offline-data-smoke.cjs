@@ -50,7 +50,12 @@ console.log('Android alarm integration contract: PASS');
       JSON.stringify(appData.minaConversationHistory || [])
     );
     await page.evaluate(() => addMinaMessage('آزمون حافظه پایدار مینا - پیام آزمایشی', 'user'));
-    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' }).catch(error => {
+      // A first-install Service Worker may trigger its own controllerchange reload
+      // at the same instant as this explicit reload. Treat only that navigation race
+      // as recoverable; the following readiness assertion still verifies the page.
+      if (!/net::ERR_ABORTED|frame was detached/i.test(String(error && error.message || error))) throw error;
+    });
     await page.waitForFunction(() => !!document.querySelector('#calendarGrid') && Array.isArray(appData.minaConversationHistory), null, { timeout: 20000 });
     await page.waitForTimeout(500);
     const minaPersistentMemoryQA = await page.evaluate(() => ({
