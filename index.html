@@ -6539,7 +6539,10 @@
           .replace(/\s+(?:نوبت|رزرو|وقت|ثبت|بده|بگیر|کن|بذار|بزار)$/u, '')
           .replace(/^[،,:؛.!؟\s]+|[،,:؛.!؟\s]+$/gu, '').trim();
         let clientName = clientCandidates.length ? minaResolveLearnedClientName(cleanClientName(clientCandidates[clientCandidates.length - 1])) : '';
-        const explicitClientName = q.match(/(?:به\s*)?(?:اسم|نام)\s+([آ-یءئؤإأ‌\-]{2,40})(?=\s+(?:یه|یک|تو|در|داخل|قسمت|بخش|پرونده|برای|نوبت|رزرو|وقت|ثبت|ذخیره|بذار|بزار|اضافه|کن|بده|انجام)|$)/u);
+        const explicitClientName = original.match(/(?:به\s*)?(?:اسم|نام)\s+([\p{L}\u200c-]{2,40})(?=\s|$)/u) ||
+          q.match(/(?:به\s*)?(?:اسم|نام)\s+([\p{L}\u200c-]{2,40})(?=\s|$)/u);
+        // Read explicit customer names from the user's untouched wording first:
+        // command normalization must never alter a person's spelling (e.g. «آسیه»).
         if (explicitClientName) clientName = minaResolveLearnedClientName(cleanClientName(explicitClientName[1]));
         clientName = cleanClientName(clientName);
         // If the customer is mentioned without "برای"، match an exact saved client name.
