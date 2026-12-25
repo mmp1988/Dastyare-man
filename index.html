@@ -8627,7 +8627,7 @@
         pronounAppointmentFollowup || pronounAppointmentMutationFollowup || hasNamedCustomerMutation;
       if (!hasAppointmentWord && !contextualFollowup) return null;
 
-      const { isDelete, isCancel, isDone, isMove, isRename } = intent;
+      const { isDelete, isCancel, isDone, isRename } = intent;
       // Recognize standalone clock expressions such as «۶ عصر» / «سه بعدازظهر»
       // as an explicit new time, not as another request for clarification.
       const asksTime = /(?:ساعت|دقیقه|ربع|نیم\s*ساعت|\d{1,2}\s*[:٫.]\s*\d{1,2}|\d{1,2}\s+و\s+\d{1,2}\s*دقیقه|\d{1,2}\s*(?:صبح|ظهر|بعدازظهر|بعد\s*از\s*ظهر|عصر|شب))/u.test(text);
