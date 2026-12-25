@@ -102,7 +102,7 @@ assert.match(source, /minaResolveLearnedClientName\(cleanClientName/,
   'Previously corrected customer-name spellings must be applied to later bookings');
 assert.match(source, /const cleanClientName = value =>/,
   'Booking name extraction must strip prepositions from customer names');
-assert.match(source, /const isRename = \/\(\?:به\\\\s\+\(\?:نام\|اسم\)\\\\s\+\)\/u\.test\(text\)/,
+assert.ok(source.includes('const isRename = /(?:به\\s+(?:نام|اسم)\\s+)/u.test(text)'),
   'An explicit «به نام ...» correction must be treated as an appointment rename');
 assert.match(source, /isMove \|\| isRename \|\|/,
   'Appointment rename intent must pass the appointment mutation gate');
