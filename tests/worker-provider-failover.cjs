@@ -25,6 +25,7 @@ const post = async (worker, env, body) => {
       assert.ok(payload.systemInstruction?.parts?.[0]?.text);
       assert.equal(payload.contents[0].parts[0].text, "برای مشتری فردا ساعت ۱۷ نوبت ثبت کن");
       assert.equal(payload.generationConfig.responseMimeType, "application/json");
+      assert.equal(payload.generationConfig.thinkingConfig.thinkingLevel, "MINIMAL");
       assert.equal(payload.generationConfig.responseSchema.additionalProperties, undefined,
         "Gemini schema must not contain unsupported JSON Schema additionalProperties");
       return new Response(JSON.stringify({
