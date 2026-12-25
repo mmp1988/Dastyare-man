@@ -8624,7 +8624,7 @@
           /(?:\d|ساعت|دقیقه|ربع|صبح|ظهر|بعدازظهر|عصر|شب|امروز|فردا|پس\s*فردا)/u.test(requestedService))) requestedService = '';
       if (/(?:لغو|کنسل|حذف|پاک|عوض|تغییر|جابجا|جابه.?جا)\s*(?:نکن|نشه|نشود|نکنه)/u.test(text)) return 'باشه عزیزم؛ هیچ تغییری روی نوبت انجام ندادم 💗';
       const isCreation = /(?:ثبت|رزرو|بگیر|اضافه|ذخیره|سیو|نوبت\s+بده)/u.test(text);
-      if (isCreation && !isDelete && !isCancel && !isDone) return null;
+      if (isCreation && !isDelete && !isCancel && !isDone && !isRename) return null;
       if (!(isDelete || isCancel || isDone || isMove || isRename || ((asksTime || asksDate) && /(?:تغییر|عوض|منتقل|جابجا|جابه.?جا|ببر|بنداز)/u.test(text)))) return null;
 
       const allAppointments = (appData.appointments || []).filter(a => a);
