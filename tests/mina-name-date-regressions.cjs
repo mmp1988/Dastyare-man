@@ -25,12 +25,26 @@ assert.equal(normalizeContext.normalizeName('مینا'), 'مینا',
 assert.equal(normalizeContext.normalizeName('فرداا'), 'فردا',
   'Command typo correction must continue to work');
 
+const renameSource = section('function minaHasExplicitExistingAppointmentReference(value)', 'function minaClassifyAppointmentIntent(value)');
 const intentSource = section('function minaClassifyAppointmentIntent(value)', 'function minaTryManageAppointment(raw)');
 const intentContext = {
   minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaNormalizeDigits: value => String(value || '')
 };
-vm.runInNewContext(intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
+vm.runInNewContext(renameSource + '\n' + intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
+const renameContext = {
+  minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
+  minaNormalizeDigits: value => String(value || '')
+};
+vm.runInNewContext(renameSource + '\nthis.hasExisting = minaHasExplicitExistingAppointmentReference; this.isRename = minaIsExplicitAppointmentRename;', renameContext);
+const spouseConversation = 'این نوبتی که برای یکشنبه ۶ دی ساعت ۳ ثبت کردی به نام مژده نژاد محرمی ثبت کن';
+assert.equal(renameContext.hasExisting(spouseConversation), true,
+  'The spouse conversation must explicitly reference an already-created appointment');
+assert.equal(renameContext.isRename(spouseConversation), true,
+  'A name correction ending in «ثبت کن» must be recognized as rename, not a new booking');
+assert.equal(renameContext.isRename('نوبت به اسم آسیه برای فردا ساعت ۱۷ ثبت کن'), false,
+  'A normal new booking must not be classified as a rename');
+
 const intentCases = [
   ['مژده رو از تقویم بردار', 'isDelete'],
   ['نوبت مژده رو حذف کن', 'isDelete'],
@@ -138,3 +152,8 @@ assert.match(source, /const pronounAppointmentMutationFollowup = !hasAppointment
 assert.match(source, /لغو(?:ش)?/,
   'The «لغوش کن» cancellation form must be recognized');
 console.log('Mina exact-name and relative-date regression tests: PASS');
+
+assert.ok(source.includes('const explicitExistingRenameTarget = isRename && minaHasExplicitExistingAppointmentReference(text);'),
+  'An explicitly referenced existing appointment must resolve by its date/time, not the new customer name');
+assert.ok(source.includes('const fullNameMatches = explicitExistingRenameTarget ? [] : selectable.filter(a => {'),
+  'Existing customer history must not hijack the explicitly referenced unnamed appointment');

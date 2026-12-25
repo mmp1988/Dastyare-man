@@ -8591,6 +8591,23 @@
       return null;
     }
 
+    // A rename may end with «ثبت کن» only when it clearly refers to an
+    // appointment that was already created. This keeps ordinary booking phrases safe.
+    function minaHasExplicitExistingAppointmentReference(value) {
+      const text = minaCleanText(minaNormalizeDigits(value)).toLocaleLowerCase('fa');
+      return /(?:این|همین)\s+(?:نوبت|رزرو|وقت)/u.test(text) ||
+        /(?:نوبتی|رزروی|وقتی)\s+که.{0,120}(?:ثبت\s*کردی|ثبت\s*کرده|ایجاد\s*کردی|گرفتی)/u.test(text) ||
+        /(?:نوبت|رزرو|وقت).{0,100}(?:قبلاً|پیشتر|همین\s*الان).{0,50}(?:ثبت|ایجاد)/u.test(text);
+    }
+    function minaIsExplicitAppointmentRename(value) {
+      const text = minaCleanText(minaNormalizeDigits(value)).toLocaleLowerCase('fa');
+      const hasNewName = /به\s+(?:نام|اسم)\s+[^،؛.!؟]{2,60}/u.test(text);
+      const hasAppointment = /(?:نوبت|رزرو|وقت)/u.test(text);
+      const hasRenameVerb = /(?:تغییر|عوض|ویرایش|اصلاح)/u.test(text);
+      const hasRegisterTail = /به\s+(?:نام|اسم)\s+.+\s+ثبت\s*(?:ش)?\s*کن/u.test(text);
+      return hasNewName && hasAppointment &&
+        (hasRenameVerb || (hasRegisterTail && minaHasExplicitExistingAppointmentReference(text)));
+    }
     // Interpret everyday Persian appointment instructions as actions, not just
     // literal command words. Kept deterministic so it works offline and never
     // delegates destructive decisions to a remote model.
@@ -8600,7 +8617,7 @@
       const isCancel = !isDelete && /(?:لغو(?:ش)?|کنسل(?:ش)?|منتفی(?:\s*شد)?|بی\s*خیال(?:\s*نوبت)?|دیگه\s*نمیاد|نمی\s*تونه\s*بیاد|نمی‌تواند\s*بیاید|قرارش\s*لغو)/u.test(text);
       const isDone = /(?:انجام\s*شد|تموم\s*شد|تمام\s*شد|انجامش\s*دادم|مراجعه\s*کرد|کارش\s*انجام)/u.test(text);
       const isMove = /(?:تغییر|عوض|ویرایش|اصلاح|منتقل|جابجا|جابه.?جا|ببر|ببرش|بنداز|بندازش|بذار|بزار|منتقلش|جابجاش|جا\s*به\s*جا|زمانش\s*رو\s*عوض|ساعتش\s*رو\s*عوض|تاریخش\s*رو\s*عوض|وقت(?:ش)?\s*(?:رو\s*)?(?:ببر|بنداز|جابجا|عوض)|نوبت(?:ش)?\s*(?:رو\s*)?(?:ببر|بنداز|جابجا|عوض))/u.test(text);
-      const isRename = /(?:به\s+(?:نام|اسم)\s+)/u.test(text) && /(?:نوبت|رزرو|وقت)/u.test(text) && /(?:تغییر|عوض|ویرایش|اصلاح)/u.test(text) && !/(?:ثبت\s*کن|رزرو\s*کن|نوبت\s*بده|نوبت\s*بگیر)/u.test(text);
+      const isRename = minaIsExplicitAppointmentRename(text);
       return { isDelete, isCancel, isDone, isMove, isRename };
     }
 
@@ -8664,7 +8681,9 @@
       }
 
       // Resolve the customer against the same set that the requested action may affect.
-      const nameMatch = text.match(/(?:نوبت|رزرو|وقت)\s+([آ-یءئؤإأ‌\-]{2,30})\s+(?:(?:رو|را)\s*)?(?:بکن|بسه|بذار|بزار)/u) ||
+      const explicitExistingRenameTarget = isRename && minaHasExplicitExistingAppointmentReference(text);
+      const nameMatch = explicitExistingRenameTarget ? null :
+        text.match(/(?:نوبت|رزرو|وقت)\s+([آ-یءئؤإأ‌\-]{2,30})\s+(?:(?:رو|را)\s*)?(?:بکن|بسه|بذار|بزار)/u) ||
         text.match(/(?:نوبت|رزرو|وقت)\s+([آ-یءئؤإأ‌\-]{2,30})\s+(?:رو|را|و|به|انجام|حذف|پاک|کنسل|لغو|تموم)/u) ||
         text.match(/(?:کنسل|لغو|حذف|پاک)\s+(?:کردن\s+)?(?:نوبت|رزرو|وقت)\s+([آ-یءئؤإأ‌\-]{2,30})/u) ||
         text.match(/(?:برای|مشتری)\s+([آ-یءئؤإأ‌\-]{2,30})/u);
@@ -8685,7 +8704,7 @@
       // Prefer the complete saved customer name found anywhere in the utterance.
       // This supports multi-word names such as «مینا موسوی» without relying on a
       // one-token regex or forcing the user to say «برای مشتری ...».
-      const fullNameMatches = selectable.filter(a => {
+      const fullNameMatches = explicitExistingRenameTarget ? [] : selectable.filter(a => {
         const savedName = minaCleanText(a.clientName || '').toLowerCase();
         return savedName.length >= 3 && !/^(?:مشتری|بدون نام|نام درج نشده)/u.test(savedName) &&
           text.includes(savedName);
