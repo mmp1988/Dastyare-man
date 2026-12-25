@@ -7325,11 +7325,15 @@
         if (localActionResult) reply = localActionResult;
       }
 
-      // Cloud intent is authoritative while online. If the cloud router is unavailable,
-      // fail visibly instead of silently switching back to local pattern-based interpretation.
-      // The local adapter below only executes the cloud-approved canonical operation.
-      if (routedCommand) {
-        reply = minaBuildReply(routedCommand);
+      // Cloud intent is authoritative online, but the original utterance is the source
+      // of truth for customer names, appointment references and follow-up pronouns.
+      // Execute the approved intent against the original Persian message first; use the
+      // canonical command only as a fallback when the local executor cannot resolve it.
+      // A rejected/failed independent review must never reach an executor.
+      if (routedCommand && cloudOperationBlocked) {
+        reply = reply || 'بازبینی درخواست کامل نشد؛ برای جلوگیری از تغییر اشتباه، هیچ اطلاعاتی دست‌کاری نشد. لطفاً دوباره تلاش کن. 💗';
+      } else if (routedCommand) {
+        reply = minaExecuteApprovedAction(message, routedCommand);
       } else if (navigator.onLine && !reply && !cloudOperationBlocked) {
         reply = 'هسته هوشمند پاسخ قابل‌اجرایی برای این درخواست برنگرداند؛ هیچ نوبت یا تغییری ذخیره نشده است. لطفاً کمی بعد دوباره تلاش کن.';
       } else if ((!navigator.onLine || cloudRoutingUnavailable) && !reply) {
@@ -7381,6 +7385,33 @@
       addMinaMessage(reply, 'assistant');
     }
 
+
+    // Execute cloud-approved operations using the user's exact wording first.
+    // This preserves the real customer name and session reference instead of trusting
+    // a paraphrase that may omit a name, date, or the target of «همون نوبت».
+    function minaExecuteApprovedAction(originalMessage, canonicalCommand) {
+      try {
+        const original = String(originalMessage || '').trim();
+        const localExecutors = [
+          () => minaTryManageClientFromMessage(original),
+          () => minaTryAddClientFromMessage(original),
+          () => minaTryManageAppointment(original)
+        ];
+        for (const execute of localExecutors) {
+          const result = execute();
+          if (result) return result;
+        }
+        // Canonical intent remains a fallback for commands whose meaning was clarified
+        // by the cloud router, but only after original-text execution had no match.
+        return minaBuildReply(canonicalCommand);
+      } catch (error) {
+        console.error('Mina approved action failed:', error);
+        if (error && (error.code === 'MINA_PERSISTENCE_FAILED' || error.code === 'MINA_PERSISTENCE_READ_FAILED')) {
+          return 'ذخیره اطلاعات انجام نشد؛ تغییر ناموفق بود و به وضعیت قبلی برگشت. هیچ موفقیتی ثبت نکردم. لطفاً فضای ذخیره‌سازی گوشی رو بررسی کن و دوباره تلاش کن. ⚠️';
+        }
+        return 'نتونستم این عملیات رو با اطمینان کامل کنم؛ برای جلوگیری از ثبت یا حذف اشتباه، موفقیتش رو تأیید نمی‌کنم. لطفاً یک بار دیگه با اسم مشتری یا تاریخ نوبت بگو. 💗';
+      }
+    }
 
     // ===== SMART MINA + CALENDAR UPGRADE (offline-first, local data only) =====
     const minaBuildReplyCore = minaBuildReply;
