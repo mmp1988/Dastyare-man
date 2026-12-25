@@ -38,6 +38,28 @@ const renameContext = {
 };
 vm.runInNewContext(renameSource + '\nthis.hasExisting = minaHasExplicitExistingAppointmentReference; this.isRename = minaIsExplicitAppointmentRename;', renameContext);
 const spouseConversation = 'این نوبتی که برای یکشنبه ۶ دی ساعت ۳ ثبت کردی به نام مژده نژاد محرمی ثبت کن';
+const dateParserSource = section('function minaExtractJalaliDateFromText(value)', 'function minaHasExplicitExistingAppointmentReference(value)');
+const dateParserContext = {
+  minaCleanText: value => String(value || '').replace(/[\\s\\u200c]+/g, ' ').trim(),
+  minaNormalizeDigits: value => String(value || '').replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d))),
+  getTodayKey: () => '1405-10-04',
+  jalaliMonthDays: (year, month) => month <= 6 ? 31 : month <= 11 ? 30 : 29,
+  pad2: value => String(value).padStart(2, '0')
+};
+vm.runInNewContext(dateParserSource + '\\nthis.extractDate = minaExtractJalaliDateFromText;', dateParserContext);
+assert.equal(dateParserContext.extractDate(spouseConversation), '1405-10-06',
+  'The exact Jalali source appointment date in the spouse conversation must parse as 1405-10-06');
+
+const clockParserSource = section('function minaParseReminderClock(raw)', 'function minaFindReferencedAppointment(raw)');
+const clockParserContext = {
+  minaCleanText: value => String(value || '').replace(/[\\s\\u200c]+/g, ' ').trim(),
+  minaExpandSpokenTime: value => String(value || ''),
+  minaPersianNumberValue: value => ({ 'یک':1, 'یه':1, 'دو':2, 'سه':3, 'چهار':4, 'پنج':5, 'شش':6, 'هفت':7, 'هشت':8, 'نه':9, 'ده':10 }[value] ?? Number(value)),
+  pad2: value => String(value).padStart(2, '0')
+};
+vm.runInNewContext(clockParserSource + '\\nthis.parseClock = minaParseReminderClock;', clockParserContext);
+assert.equal(clockParserContext.parseClock(spouseConversation), '03:00',
+  'The exact source appointment time in the spouse conversation must parse as 03:00');
 assert.equal(renameContext.hasExisting(spouseConversation), true,
   'The spouse conversation must explicitly reference an already-created appointment');
 assert.equal(renameContext.isRename(spouseConversation), true,
