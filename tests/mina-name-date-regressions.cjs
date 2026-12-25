@@ -30,7 +30,7 @@ const intentContext = {
   minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
   minaNormalizeDigits: value => String(value || '')
 };
-vm.runInNewContext(intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
+vm.runInNewContext(renameSource + '\n' + intentSource + '\nthis.classify = minaClassifyAppointmentIntent;', intentContext);
 const renameSource = section('function minaHasExplicitExistingAppointmentReference(value)', 'function minaClassifyAppointmentIntent(value)');
 const renameContext = {
   minaCleanText: value => String(value || '').replace(/[\s\u200c]+/g, ' ').trim(),
