@@ -6274,11 +6274,15 @@
       }
       if (/^(?:(?:بله|آره|اره)\s*)?(?:تایید|تأیید)(?:\s*(?:ثبتش کن|ثبت کن|کن))?$|^(?:بله|آره|اره|تایید کن|تأیید کن|ثبت کن|درسته|اوکی|باشه)$/u.test(t) && minaPendingBooking) {
         const p = minaPendingBooking;
-        minaPendingBooking = null;
+        // Keep the confirmation pending until storage has been read back successfully.
+        // If a conflict or storage error occurs, Mina can continue the same booking safely.
         const exists = (appData.appointments || []).some(a =>
           a.dateKey === p.dateKey && a.time === p.time &&
           String(a.clientName || '').trim() === p.clientName && a.status !== 'canceled');
-        if (exists) return 'این نوبت با همین مشخصات از قبل ثبت شده بود؛ دوباره ثبتش نکردم 💗';
+        if (exists) {
+          minaPendingBooking = null;
+          return 'این نوبت با همین مشخصات از قبل ثبت شده بود؛ دوباره ثبتش نکردم 💗';
+        }
         const historicalPendingDate = p.dateKey < getTodayKey();
         const conflict = !historicalPendingDate && hasAppointmentSlotConflict(p.dateKey, p.time, null);
         if (conflict) return 'این ساعت قبلاً رزرو شده عزیزم؛ برای اینکه دو مشتری هم‌زمان ثبت نشن، لطفاً ساعت دیگری انتخاب کن 💗';
@@ -6314,6 +6318,7 @@
         viewMonth = Number(appointment.dateKey.slice(5,7));
         showFollowupOnly = false;
         saveData();
+        minaPendingBooking = null;
         if (typeof renderCalendar === 'function') renderCalendar();
         if (typeof renderDaySchedule === 'function') renderDaySchedule();
         
@@ -7159,6 +7164,15 @@
       }
       try {
         await sendMinaMessageCore();
+      } catch (error) {
+        console.error('Mina message/action failed:', error);
+        const persistenceFailure = error && (error.code === 'MINA_PERSISTENCE_FAILED' || error.code === 'MINA_PERSISTENCE_READ_FAILED');
+        addMinaMessage(
+          persistenceFailure
+            ? 'ذخیره اطلاعات انجام نشد؛ تغییر ناموفق بود و به وضعیت قبلی برگشت. هیچ موفقیتی ثبت نکردم. فضای ذخیره‌سازی گوشی رو بررسی کن و دوباره تلاش کن. ⚠️'
+            : 'در اجرای این درخواست خطایی پیش اومد؛ نمی‌خوام اشتباه بگم انجام شده. لطفاً دوباره تلاش کن. 💗',
+          'assistant'
+        );
       } finally {
         minaMessageInFlight = false;
         if (sendButton) {
